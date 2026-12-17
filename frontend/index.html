@@ -1,0 +1,417 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#f8f7f4">
+    <meta name="description" content="Parrot.ai — Your private AI-powered meeting assistant.">
+    <title>Parrot.ai — Your meetings. Understood.</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body>
+    <div class="app-container">
+
+        <!-- Sidebar -->
+        <aside class="sidebar" id="sidebar">
+
+            <div class="brand">
+                <div class="brand-icon">P</div>
+                <span>parrot<span class="brand-dot">.</span>ai</span>
+            </div>
+
+            <div class="workspace-label">WORKSPACE</div>
+
+            <nav class="navigation">
+                <button class="nav-item active" data-page="dashboard">
+                    <span class="nav-icon">⌂</span>
+                    <span>Dashboard</span>
+                </button>
+
+                <button class="nav-item" data-page="meetings">
+                    <span class="nav-icon">▤</span>
+                    <span>Meetings</span>
+                </button>
+
+                <button class="nav-item" data-page="upload">
+                    <span class="nav-icon">↑</span>
+                    <span>Upload recording</span>
+                </button>
+
+                <button class="nav-item" data-page="assistant">
+                    <span class="nav-icon">✧</span>
+                    <span>AI Assistant</span>
+                    <span class="nav-badge">AI</span>
+                </button>
+            </nav>
+
+            <div class="sidebar-bottom">
+                <div class="privacy-card">
+                    <div class="privacy-icon">♧</div>
+                    <div>
+                        <strong>Private workspace</strong>
+                        <p>Your data stays yours.</p>
+                    </div>
+                    <span class="status-dot"></span>
+                </div>
+
+                <div class="profile">
+                    <div class="avatar">T</div>
+                    <div class="profile-info">
+                        <strong>My Workspace</strong>
+                        <span>Personal account</span>
+                    </div>
+                    <span class="profile-menu">···</span>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main content -->
+        <main class="main-content">
+
+            <header class="topbar">
+                <button class="mobile-menu" id="mobileMenu" aria-label="Open menu">☰</button>
+
+                <div class="breadcrumb">
+                    Workspace <span>/</span> <strong id="breadcrumbPage">Dashboard</strong>
+                </div>
+
+                <div class="topbar-right">
+                    <span class="local-status">
+                        <span class="status-dot"></span>
+                        Private mode
+                    </span>
+                    <div class="topbar-avatar">T</div>
+                </div>
+            </header>
+
+            <!-- Dashboard page -->
+            <section class="page active-page" id="dashboardPage">
+
+                <div class="welcome-section">
+                    <div>
+                        <p class="eyebrow">YOUR PERSONAL MEETING SPACE</p>
+                        <h1>Your meetings.<br><span>Understood.</span></h1>
+                        <p class="welcome-description">
+                            Every conversation has something worth remembering.
+                            Let Parrot help you capture it.
+                        </p>
+                    </div>
+
+                    <div class="welcome-decoration">
+                        <div class="decoration-circle">P</div>
+                        <div class="decoration-sparkle">✳</div>
+                    </div>
+                </div>
+
+                <div class="section-heading">
+                    <div>
+                        <h2>Your overview</h2>
+                        <p>A little clarity at a glance.</p>
+                    </div>
+                    <button class="primary-button" data-navigate="upload">
+                        <span>＋</span> New recording
+                    </button>
+                </div>
+
+                <!-- Statistics -->
+                <div class="stats-grid">
+
+                    <div class="stat-card">
+                        <div class="stat-top">
+                            <span>Total meetings</span>
+                            <span class="stat-icon">▤</span>
+                        </div>
+                        <h3 id="totalMeetings">0</h3>
+                        <p>Your saved conversations</p>
+                    </div>
+
+                    <div class="stat-card">
+                        <div class="stat-top">
+                            <span>Audio processed</span>
+                            <span class="stat-icon">◷</span>
+                        </div>
+                        <h3>0 <small>min</small></h3>
+                        <p>Total listening time</p>
+                    </div>
+
+                    <div class="stat-card">
+                        <div class="stat-top">
+                            <span>Transcriptions</span>
+                            <span class="stat-icon">≡</span>
+                        </div>
+                        <h3>0</h3>
+                        <p>Ready-to-read transcripts</p>
+                    </div>
+
+                    <div class="stat-card">
+                        <div class="stat-top">
+                            <span>Languages</span>
+                            <span class="stat-icon">文</span>
+                        </div>
+                        <h3>2</h3>
+                        <p>English and Telugu planned</p>
+                    </div>
+
+                </div>
+
+                <!-- Recent meetings -->
+                <div class="content-grid">
+
+                    <div class="panel meetings-panel">
+                        <div class="panel-heading">
+                            <div>
+                                <h2>Recent meetings</h2>
+                                <p>Your latest conversations.</p>
+                            </div>
+                            <button class="text-button" data-navigate="meetings">
+                                View all →
+                            </button>
+                        </div>
+
+                        <div class="empty-state" id="dashboardEmpty">
+                            <div class="empty-icon">◷</div>
+                            <h3>Your story starts here.</h3>
+                            <p>
+                                Upload your first meeting recording and
+                                turn conversations into clear insights.
+                            </p>
+                            <button class="secondary-button" data-navigate="upload">
+                                Upload a recording
+                            </button>
+                        </div>
+
+                        <div class="meeting-list" id="recentMeetings"></div>
+                    </div>
+
+                    <!-- Quick actions -->
+                    <div class="panel quick-panel">
+                        <div class="panel-heading">
+                            <div>
+                                <h2>Quick actions</h2>
+                                <p>What would you like to do?</p>
+                            </div>
+                        </div>
+
+                        <button class="quick-action" data-navigate="upload">
+                            <span class="quick-icon upload-icon">↑</span>
+                            <span>
+                                <strong>Upload audio</strong>
+                                <small>Transcribe a recording</small>
+                            </span>
+                            <span class="quick-arrow">→</span>
+                        </button>
+
+                        <button class="quick-action" data-navigate="meetings">
+                            <span class="quick-icon meeting-icon">▤</span>
+                            <span>
+                                <strong>Browse meetings</strong>
+                                <small>Explore your conversations</small>
+                            </span>
+                            <span class="quick-arrow">→</span>
+                        </button>
+
+                        <button class="quick-action" data-navigate="assistant">
+                            <span class="quick-icon assistant-icon">✧</span>
+                            <span>
+                                <strong>Ask AI</strong>
+                                <small>Get help understanding meetings</small>
+                            </span>
+                            <span class="quick-arrow">→</span>
+                        </button>
+                    </div>
+
+                </div>
+
+                <div class="privacy-banner">
+                    <div class="privacy-banner-icon">♧</div>
+                    <div>
+                        <strong>Your conversations deserve privacy.</strong>
+                        <p>Parrot.ai is being built with a privacy-first approach to your meeting data.</p>
+                    </div>
+                </div>
+
+            </section>
+
+            <!-- Meetings page -->
+            <section class="page" id="meetingsPage">
+                <div class="page-heading">
+                    <p class="eyebrow">YOUR CONVERSATION LIBRARY</p>
+                    <h1>All meetings<span>.</span></h1>
+                    <p>Every important conversation, in one place.</p>
+                </div>
+
+                <div class="panel">
+                    <div class="panel-heading">
+                        <div>
+                            <h2>Meeting history</h2>
+                            <p id="meetingCount">0 saved meetings</p>
+                        </div>
+                        <button class="primary-button" data-navigate="upload">＋ Upload</button>
+                    </div>
+
+                    <div class="search-box">
+                        <span>⌕</span>
+                        <input type="search" id="meetingSearch" placeholder="Search meetings...">
+                    </div>
+
+                    <div class="empty-state">
+                        <div class="empty-icon">▤</div>
+                        <h3>No meetings yet</h3>
+                        <p>Your uploaded recordings will appear here.</p>
+                        <button class="secondary-button" data-navigate="upload">
+                            Upload your first recording
+                        </button>
+                    </div>
+                    <div class="meeting-list" id="allMeetings"></div>
+                </div>
+            </section>
+
+            <!-- Upload page -->
+            <section class="page" id="uploadPage">
+                <div class="page-heading">
+                    <p class="eyebrow">TURN AUDIO INTO UNDERSTANDING</p>
+                    <h1>Upload a recording<span>.</span></h1>
+                    <p>Bring your conversations. We'll help make sense of them.</p>
+                </div>
+
+                <div class="panel upload-panel">
+                    <div class="upload-zone" id="uploadZone">
+                        <input type="file" id="audioInput" accept=".mp3,.wav,.m4a,.ogg,.webm,audio/*" hidden>
+
+                        <div class="upload-icon-large">↑</div>
+                        <h2>Drop your audio here</h2>
+                        <p>or choose a file from your device</p>
+
+                        <button class="primary-button" id="chooseFileButton">
+                            Choose audio file
+                        </button>
+
+                        <span class="file-support">MP3, WAV, M4A, OGG · Maximum size will depend on backend configuration</span>
+                    </div>
+
+                    <div class="selected-file" id="selectedFile" hidden>
+                        <div class="file-icon">♫</div>
+                        <div class="file-details">
+                            <strong id="fileName">audio.wav</strong>
+                            <span id="fileSize">0 MB</span>
+                        </div>
+                        <button id="removeFile" class="remove-file" aria-label="Remove file">×</button>
+                    </div>
+
+                    <div class="upload-note">
+                        <span>♧</span>
+                        <p>Frontend preview only: transcription and secure storage will be connected when we build the backend.</p>
+                    </div>
+                </div>
+            </section>
+
+            
+<!-- AI Assistant page -->
+<section class="page" id="assistantPage">
+
+    <div class="page-heading">
+        <p class="eyebrow">YOUR CONVERSATION PARTNER</p>
+        <h1>Meet your AI assistant<span>.</span></h1>
+        <p>Transform your text into clear, intelligent documentation.</p>
+    </div>
+
+    <div class="panel assistant-panel">
+
+        <div class="assistant-welcome">
+            <div class="assistant-symbol">✧</div>
+            <h2>Curiosity looks good on you.</h2>
+            <p>Your private AI assistant can summarize text and generate structured documentation locally.</p>
+        </div>
+
+        <div class="ai-input-section">
+
+            <label for="aiSourceText">Your text</label>
+
+            <textarea
+                id="aiSourceText"
+                placeholder=""
+            ></textarea>
+
+            <div class="ai-actions">
+                <button class="primary-button" id="summarizeButton">
+                    Summarize
+                </button>
+
+                <button class="secondary-button" id="structuredButton">
+                    Generate documentation
+                </button>
+            </div>
+            
+            <div class="ai-status-container">
+                <div id="aiLoader" class="ai-loader" hidden></div>
+                
+                <p id="aiStatus" role="status" aria-live="polite">
+                     Your text is processed using your local AI model.
+                </p>
+            </div>
+
+
+        </div>
+        
+        
+<div class="ai-result-actions" id="aiResultActions" hidden>
+    <button class="secondary-button" id="copyResultButton">
+        Copy result
+    </button>
+
+    <button class="secondary-button" id="downloadResultButton">
+        Download .txt
+    </button>
+
+    <button class="secondary-button" id="clearTextButton">
+        Clear text
+    </button>
+</div>
+
+        <div id="aiResults" hidden>
+
+            <div class="ai-result-section">
+                <h3 id="resultTitle"></h3>
+                <p id="resultSummary"></p>
+            </div>
+
+            <div class="ai-result-section">
+                <h3>Key points</h3>
+                <ul id="resultKeyPoints"></ul>
+            </div>
+
+            <div class="ai-result-section">
+                <h3>Important information</h3>
+                <ul id="resultImportantInfo"></ul>
+            </div>
+
+            <div class="ai-result-section">
+                <h3>Action items</h3>
+                <div id="resultActionItems"></div>
+            </div>
+
+        </div>
+
+    </div>
+
+</section>
+
+
+            <footer class="footer">
+                <span>parrot.ai</span>
+                <span>Made for conversations that matter.</span>
+            </footer>
+
+        </main>
+    </div>
+
+    <script src="js/app.js"></script>
+</body>
+</html>

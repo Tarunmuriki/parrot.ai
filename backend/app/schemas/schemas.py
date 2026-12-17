@@ -1,0 +1,77 @@
+﻿
+from datetime import datetime
+from typing import Any, Optional
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class ProfileCreate(BaseModel):
+    profile_code: str = Field(min_length=1, max_length=50)
+    display_name: str = Field(min_length=1, max_length=150)
+
+
+class ProfileResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    profile_code: str
+    display_name: str
+    created_at: datetime
+
+
+class DocumentCreate(BaseModel):
+    profile_id: int
+    document_type: str = Field(default="general", max_length=50)
+    source_transcript: Optional[str] = None
+    source_language: Optional[str] = Field(default=None, max_length=30)
+    structured_content: Optional[dict[str, Any]] = None
+
+
+class DocumentResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    profile_id: int
+    document_type: str
+    source_transcript: Optional[str] = None
+    source_language: Optional[str] = None
+    structured_content: Optional[dict[str, Any]] = None
+    status: str
+    created_at: datetime
+    updated_at: datetime
+
+# -------------------------
+# AI REQUEST / RESPONSE SCHEMAS
+# -------------------------
+
+class SummarizeRequest(BaseModel):
+    text: str = Field(min_length=1)
+
+
+class SummarizeResponse(BaseModel):
+    summary: str
+    model: str
+    processing: str
+
+# -------------------------
+# STRUCTURED DOCUMENTATION SCHEMAS
+# -------------------------
+
+class StructuredDocumentRequest(BaseModel):
+    text: str = Field(min_length=1)
+
+
+class ActionItem(BaseModel):
+    task: str
+    assigned_to: str = "Not specified"
+    deadline: str = "Not specified"
+
+
+class StructuredDocumentResponse(BaseModel):
+    title: str
+    summary: str
+    key_points: list[str]
+    important_information: list[str]
+    action_items: list[ActionItem]
+    model: str
+    processing: str
