@@ -1,14 +1,19 @@
 ﻿
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
+from pathlib import Path
+
+from backend.app.services.transcription_service import transcribe_audio
 
 from backend.app.services.ai_service import (
     summarize_text,
     generate_structured_document,
     AIServiceError,
 )
+
 from backend.app.database.database import get_db
 from backend.app.models.models import Profile, Document
+
 from backend.app.schemas.schemas import (
     ProfileCreate,
     ProfileResponse,
@@ -17,10 +22,23 @@ from backend.app.schemas.schemas import (
     SummarizeRequest,
     SummarizeResponse,
     StructuredDocumentRequest,
-    StructuredDocumentResponse
+    StructuredDocumentResponse,
+    TranscriptionRequest,
+    TranscriptionResponse,
 )
 
+
 router = APIRouter(prefix="/api", tags=["Parrot.ai"])
+
+
+# -------------------------
+# PROJECT PATHS
+# -------------------------
+
+PROJECT_ROOT = Path(__file__).resolve().parents[3]
+AUDIO_DIRECTORY = PROJECT_ROOT / "storage" / "audio"
+
+AUDIO_DIRECTORY.mkdir(parents=True, exist_ok=True)
 
 
 # -------------------------
@@ -67,7 +85,10 @@ def get_profile(profile_id: int, db: Session = Depends(get_db)):
     ).first()
 
     if not profile:
-        raise HTTPException(status_code=404, detail="Profile not found")
+        raise HTTPException(
+            status_code=404,
+            detail="Profile not found",
+        )
 
     return profile
 
@@ -90,7 +111,10 @@ def create_document(
     ).first()
 
     if not profile:
-        raise HTTPException(status_code=404, detail="Profile not found")
+        raise HTTPException(
+            status_code=404,
+            detail="Profile not found",
+        )
 
     document = Document(**document_data.model_dump())
 
@@ -119,14 +143,18 @@ def get_profile_documents(
     ).first()
 
     if not profile:
-        raise HTTPException(status_code=404, detail="Profile not found")
+        raise HTTPException(
+            status_code=404,
+            detail="Profile not found",
+        )
 
     return db.query(Document).filter(
         Document.profile_id == profile_id
     ).order_by(Document.id.desc()).all()
 
+
 # -------------------------
-# LOCAL AI ENDPOINTS
+# AI SUMMARIZATION
 # -------------------------
 
 @router.post(
@@ -155,8 +183,9 @@ def summarize_document(request: SummarizeRequest):
             detail=str(exc),
         )
 
+
 # -------------------------
-# STRUCTURED DOCUMENTATION ENDPOINT
+# STRUCTURED DOCUMENTATION
 # -------------------------
 
 @router.post(
@@ -184,3 +213,113 @@ def create_structured_document(request: StructuredDocumentRequest):
             status_code=503,
             detail=str(exc),
         )
+
+
+# -------------------------
+# AUDIO TRANSCRIPTION
+# -------------------------
+
+@router.post(
+    "/audio/transcribe",
+    response_model=TranscriptionResponse,
+)
+def transcribe_recording(request: TranscriptionRequest):
+
+    filename = request.filename
+    audio_filename = Path(filename)
+
+    if (
+        audio_filename.name != filename
+        or audio_filename.suffix.lower() not in {".mp4", ".webm"}
+    ):
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid audio filename or format.",
+        )
+
+    audio_path = AUDIO_DIRECTORY / filename
+
+    if not audio_path.is_file():
+        raise HTTPException(
+            status_code=404,
+            detail="Audio recording not found.",
+        )
+
+    try:
+        result = transcribe_audio(
+            audio_path,
+            language=request.language,
+        )
+
+        return TranscriptionResponse(
+            **result,
+            processing="local",
+        )
+
+    except FileNotFoundError:
+        raise HTTPException(
+            status_code=404,
+            detail="Audio recording not found.",
+        )
+
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=400,
+            detail=str(exc),
+        )
+
+    except Exception as exc:
+        print(f"Transcription error: {exc}")
+
+        raise HTTPException(
+            status_code=500,
+            detail="Audio transcription failed. Check the backend terminal.",
+        )
+
+
+# -------------------------
+# LIST SAVED AUDIO RECORDINGS
+# -------------------------
+
+@router.get(
+    "/audio/recordings",
+    tags=["Audio Recordings"],
+)
+def list_audio_recordings():
+
+    supported_formats = {
+        ".mp3",
+        ".wav",
+        ".m4a",
+        ".ogg",
+        ".webm",
+        ".mp4",
+    }
+
+    recordings = []
+
+    for audio_file in AUDIO_DIRECTORY.iterdir():
+
+        if (
+            audio_file.is_file()
+            and audio_file.suffix.lower() in supported_formats
+        ):
+
+            file_info = audio_file.stat()
+
+            recordings.append({
+                "filename": audio_file.name,
+                "format": audio_file.suffix.lower().replace(".", "").upper(),
+                "size_bytes": file_info.st_size,
+                "modified_at": file_info.st_mtime,
+            })
+
+    recordings.sort(
+        key=lambda item: item["modified_at"],
+        reverse=True,
+    )
+
+    return {
+        "total": len(recordings),
+        "recordings": recordings,
+    }

@@ -1,0 +1,522 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#10131b">
+
+    <title>Parrot.ai | Wireless Microphone</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            padding: 25px 18px;
+            background: #10131b;
+            color: #ffffff;
+            font-family: Arial, sans-serif;
+            display: flex;
+            justify-content: center;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 430px;
+            text-align: center;
+        }
+
+        .logo {
+            font-size: 28px;
+            font-weight: bold;
+            margin: 35px 0 8px;
+        }
+
+        .subtitle {
+            color: #a5adbd;
+            font-size: 14px;
+        }
+
+        .status {
+            margin: 35px 0;
+            padding: 14px;
+            border-radius: 12px;
+            background: #202633;
+            color: #d4dbea;
+            font-size: 14px;
+            line-height: 1.5;
+        }
+
+        .record-button {
+            width: 145px;
+            height: 145px;
+            border-radius: 50%;
+            border: 7px solid #30394b;
+            background: #292f3d;
+            color: white;
+            font-size: 17px;
+            font-weight: bold;
+            margin: 25px auto;
+            display: block;
+            cursor: pointer;
+            transition: background 0.2s ease;
+        }
+
+        .record-button.recording {
+            background: #d83d4d;
+            border-color: #76303d;
+        }
+
+        .record-button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .timer {
+            font-size: 38px;
+            font-weight: bold;
+            margin: 20px 0;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .info {
+            color: #a5adbd;
+            font-size: 13px;
+            line-height: 1.7;
+            margin-top: 35px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <main class="container">
+
+        <div class="logo">Parrot.ai</div>
+
+        <div class="subtitle">
+            Your words. Structured intelligently.
+        </div>
+
+        <div class="status" id="status" aria-live="polite">
+            Ready to connect to your laptop.
+        </div>
+
+        <button
+            class="record-button"
+            id="recordButton"
+            type="button"
+        >
+            Start Recording
+        </button>
+
+        <div class="timer" id="timer">00:00</div>
+
+        <div class="info">
+            Keep this page open while recording.<br>
+            Audio will be transmitted securely to your Parrot.ai laptop.
+        </div>
+
+    </main>
+
+    <script>
+        // ==========================================
+        // SERVER CONFIGURATION
+        // ==========================================
+
+        const WS_BASE_URL =
+            `${window.location.protocol === "https:" ? "wss:" : "ws:"}//${window.location.hostname}:8000`;
+
+        // ==========================================
+        // HTML ELEMENTS
+        // ==========================================
+
+        const recordButton =
+            document.getElementById("recordButton");
+
+        const statusElement =
+            document.getElementById("status");
+
+        const timerElement =
+            document.getElementById("timer");
+
+        // ==========================================
+        // RECORDING VARIABLES
+        // ==========================================
+
+        let mediaStream = null;
+        let mediaRecorder = null;
+        let socket = null;
+
+        let startTime = null;
+        let timerInterval = null;
+
+        let recordingSaved = false;
+        let connectionFailed = false;
+
+        // ==========================================
+        // STATUS DISPLAY
+        // ==========================================
+
+        function setStatus(message) {
+            statusElement.textContent = message;
+        }
+
+        // ==========================================
+        // TIMER
+        // ==========================================
+
+        function formatTime(seconds) {
+            const minutes = Math.floor(seconds / 60);
+            const remaining = seconds % 60;
+
+            return (
+                String(minutes).padStart(2, "0") +
+                ":" +
+                String(remaining).padStart(2, "0")
+            );
+        }
+
+        function stopTimer() {
+            clearInterval(timerInterval);
+            timerInterval = null;
+        }
+
+        function startTimer() {
+            startTime = Date.now();
+
+            timerInterval = setInterval(() => {
+                const elapsed = Math.floor(
+                    (Date.now() - startTime) / 1000
+                );
+
+                timerElement.textContent = formatTime(elapsed);
+            }, 1000);
+        }
+
+        // ==========================================
+        // CLEANUP
+        // ==========================================
+
+        function stopMicrophone() {
+            if (mediaStream) {
+                mediaStream.getTracks().forEach(track => {
+                    track.stop();
+                });
+
+                mediaStream = null;
+            }
+        }
+
+        function resetRecorderButton() {
+            recordButton.textContent = "Start Recording";
+            recordButton.classList.remove("recording");
+            recordButton.disabled = false;
+        }
+
+        // ==========================================
+        // START RECORDING
+        // ==========================================
+
+        async function startRecording() {
+            try {
+                recordingSaved = false;
+                connectionFailed = false;
+
+                recordButton.disabled = true;
+
+                if (!navigator.mediaDevices?.getUserMedia) {
+                    throw new Error(
+                        "Microphone access is unavailable. Open this page using HTTPS."
+                    );
+                }
+
+                if (!window.MediaRecorder) {
+                    throw new Error(
+                        "This browser does not support audio recording."
+                    );
+                }
+
+                setStatus("Requesting microphone permission...");
+
+                mediaStream =
+                    await navigator.mediaDevices.getUserMedia({
+                        audio: {
+                            echoCancellation: true,
+                            noiseSuppression: true,
+                            autoGainControl: true
+                        }
+                    });
+
+                // Check supported recording formats.
+                const formats = [
+                    "audio/mp4",
+                    "audio/webm;codecs=opus",
+                    "audio/webm"
+                ];
+
+                const mimeType = formats.find(type =>
+                    MediaRecorder.isTypeSupported(type)
+                );
+
+                if (!mimeType) {
+                    throw new Error(
+                        "No supported audio format was found."
+                    );
+                }
+
+                setStatus(
+                    "Connecting to your Parrot.ai laptop..."
+                );
+
+                const sessionId = crypto.randomUUID();
+
+                socket = new WebSocket(
+                    `${WS_BASE_URL}/ws/audio/${sessionId}`
+                );
+
+                socket.binaryType = "arraybuffer";
+
+                // ==================================
+                // RECEIVE SERVER MESSAGES
+                // ==================================
+
+                socket.onmessage = event => {
+                    try {
+                        const message = JSON.parse(event.data);
+
+                        if (message.status === "recording") {
+                            setStatus(
+                                "Recording and transmitting audio..."
+                            );
+                        }
+
+                        else if (message.status === "saved") {
+                            recordingSaved = true;
+
+                            setStatus(
+                                `Recording saved successfully on laptop (${message.bytes_received} bytes).`
+                            );
+
+                            stopMicrophone();
+                            stopTimer();
+
+                            mediaRecorder = null;
+
+                            resetRecorderButton();
+
+                            if (
+                                socket &&
+                                socket.readyState === WebSocket.OPEN
+                            ) {
+                                socket.close();
+                            }
+
+                            socket = null;
+                        }
+
+                        else if (message.status === "error") {
+                            connectionFailed = true;
+
+                            setStatus(
+                                "Server error: " + message.message
+                            );
+
+                            stopMicrophone();
+                            stopTimer();
+
+                            mediaRecorder = null;
+
+                            resetRecorderButton();
+                        }
+
+                    } catch (error) {
+                        console.error(
+                            "Unable to read server response:",
+                            error
+                        );
+                    }
+                };
+
+                // ==================================
+                // WEBSOCKET CONNECTION OPEN
+                // ==================================
+
+                socket.onopen = () => {
+
+                    // Send recording metadata.
+                    socket.send(JSON.stringify({
+                        type: "start",
+                        mime_type: mimeType
+                    }));
+
+                    // Create the recorder.
+                    mediaRecorder = new MediaRecorder(
+                        mediaStream,
+                        {
+                            mimeType: mimeType
+                        }
+                    );
+
+                    // Send audio chunks to the laptop.
+                    mediaRecorder.ondataavailable = event => {
+                        if (
+                            event.data.size > 0 &&
+                            socket &&
+                            socket.readyState === WebSocket.OPEN
+                        ) {
+                            socket.send(event.data);
+                        }
+                    };
+
+                    // Send stop only after the final audio chunk.
+                    mediaRecorder.onstop = () => {
+                        if (
+                            socket &&
+                            socket.readyState === WebSocket.OPEN
+                        ) {
+                            socket.send(JSON.stringify({
+                                type: "stop"
+                            }));
+
+                            setStatus(
+                                "Finalizing recording on your laptop..."
+                            );
+                        }
+                    };
+
+                    // Record audio in one-second chunks.
+                    mediaRecorder.start(1000);
+
+                    startTimer();
+
+                    recordButton.disabled = false;
+                    recordButton.textContent = "Stop Recording";
+                    recordButton.classList.add("recording");
+
+                    setStatus(
+                        "Recording and transmitting audio..."
+                    );
+                };
+
+                // ==================================
+                // WEBSOCKET ERROR
+                // ==================================
+
+                socket.onerror = () => {
+                    connectionFailed = true;
+
+                    setStatus(
+                        "Connection error. Check that your laptop server is running."
+                    );
+
+                    stopMicrophone();
+                    stopTimer();
+
+                    if (
+                        mediaRecorder &&
+                        mediaRecorder.state !== "inactive"
+                    ) {
+                        mediaRecorder.stop();
+                    }
+
+                    mediaRecorder = null;
+
+                    resetRecorderButton();
+                };
+
+                // ==================================
+                // WEBSOCKET CLOSED
+                // ==================================
+
+                socket.onclose = () => {
+                    if (
+                        !recordingSaved &&
+                        !connectionFailed
+                    ) {
+                        setStatus(
+                            "Connection closed before the recording was confirmed saved."
+                        );
+                    }
+
+                    stopMicrophone();
+                    stopTimer();
+
+                    mediaRecorder = null;
+                    socket = null;
+
+                    resetRecorderButton();
+                };
+
+            } catch (error) {
+
+                setStatus("Error: " + error.message);
+
+                stopMicrophone();
+                stopTimer();
+
+                mediaRecorder = null;
+
+                if (socket) {
+                    socket.close();
+                    socket = null;
+                }
+
+                resetRecorderButton();
+
+                console.error("Recording error:", error);
+            }
+        }
+
+        // ==========================================
+        // STOP RECORDING
+        // ==========================================
+
+        function stopRecording() {
+
+            if (
+                mediaRecorder &&
+                mediaRecorder.state !== "inactive"
+            ) {
+                // This triggers the final dataavailable event.
+                // The onstop handler sends the stop message afterward.
+                mediaRecorder.stop();
+            }
+
+            stopMicrophone();
+            stopTimer();
+
+            recordButton.textContent = "Finishing...";
+            recordButton.classList.remove("recording");
+            recordButton.disabled = true;
+
+            setStatus(
+                "Finishing audio transfer to your laptop..."
+            );
+        }
+
+        // ==========================================
+        // RECORD BUTTON
+        // ==========================================
+
+        recordButton.addEventListener("click", () => {
+
+            if (
+                mediaRecorder &&
+                mediaRecorder.state === "recording"
+            ) {
+                stopRecording();
+            } else if (!recordButton.disabled) {
+                startRecording();
+            }
+
+        });
+
+    </script>
+
+</body>
+</html>

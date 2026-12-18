@@ -1,0 +1,74 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Parrot.ai Microphone Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            text-align: center;
+            padding: 35px 20px;
+            background: #f5f7fa;
+        }
+        button {
+            padding: 15px 25px;
+            border: none;
+            border-radius: 10px;
+            background: #222;
+            color: white;
+            font-size: 16px;
+            margin: 10px;
+        }
+        #status {
+            margin-top: 25px;
+            font-size: 16px;
+        }
+    </style>
+</head>
+<body>
+    <h2>Parrot.ai Microphone Test</h2>
+    <p>Check whether your iPhone microphone can be accessed.</p>
+
+    <button id="start">Start microphone</button>
+    <button id="stop" disabled>Stop microphone</button>
+
+    <p id="status">Waiting for permission...</p>
+
+    <script>
+        let stream;
+
+        document.getElementById("start").onclick = async () => {
+            const status = document.getElementById("status");
+
+            try {
+                stream = await navigator.mediaDevices.getUserMedia({
+                    audio: true
+                });
+
+                status.textContent = "Microphone is working successfully!";
+
+                document.getElementById("start").disabled = true;
+                document.getElementById("stop").disabled = false;
+
+            } catch (error) {
+                status.textContent =
+                    "Microphone error: " + error.name + " - " + error.message;
+            }
+        };
+
+        document.getElementById("stop").onclick = () => {
+            if (stream) {
+                stream.getTracks().forEach(track => track.stop());
+            }
+
+            document.getElementById("status").textContent =
+                "Microphone stopped.";
+
+            document.getElementById("start").disabled = false;
+            document.getElementById("stop").disabled = true;
+        };
+    </script>
+</body>
+</html>

@@ -268,10 +268,34 @@
                         <button class="secondary-button" data-navigate="upload">
                             Upload your first recording
                         </button>
+                        <div class="meeting-list" id="allMeetings"></div>
                     </div>
-                    <div class="meeting-list" id="allMeetings"></div>
-                </div>
-            </section>
+
+                    <!-- Saved Audio Recordings -->
+                    <div class="panel recordings-panel">
+                        <div class="panel-heading">
+                            <div>
+                                <h2>Saved audio recordings</h2>
+                                <p id="recordingsCount">Loading recordings...</p>
+                            </div>
+
+                            <button class="secondary-button" id="refreshRecordingsButton">
+                                ↻ Refresh
+                            </button>
+                        </div>
+
+                        <div id="recordingsStatus" role="status" aria-live="polite"></div>
+
+                        <div id="recordingsEmpty" class="empty-state" hidden>
+                            <div class="empty-icon">♫</div>
+                            <h3>No audio recordings found</h3>
+                            <p>Record audio using your mobile recorder to see it here.</p>
+                        </div>
+
+                        <div id="recordingsList" class="recordings-list"></div>
+
+                    </div>
+                </section>
 
             <!-- Upload page -->
             <section class="page" id="uploadPage">
@@ -312,7 +336,7 @@
                 </div>
             </section>
 
-            
+
 <!-- AI Assistant page -->
 <section class="page" id="assistantPage">
 
@@ -348,10 +372,10 @@
                     Generate documentation
                 </button>
             </div>
-            
+
             <div class="ai-status-container">
                 <div id="aiLoader" class="ai-loader" hidden></div>
-                
+
                 <p id="aiStatus" role="status" aria-live="polite">
                      Your text is processed using your local AI model.
                 </p>
@@ -359,8 +383,8 @@
 
 
         </div>
-        
-        
+
+
 <div class="ai-result-actions" id="aiResultActions" hidden>
     <button class="secondary-button" id="copyResultButton">
         Copy result

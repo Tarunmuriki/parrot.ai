@@ -38,7 +38,7 @@ document.addEventListener("DOMContentLoaded", () => {
     // AI ASSISTANT ELEMENTS
     // -------------------------------------
 
-    const API_BASE_URL = "http://127.0.0.1:8000";
+    const API_BASE_URL = `${window.location.protocol}//${window.location.hostname}:8000`;
 
     const aiSourceText = document.getElementById("aiSourceText");
     const summarizeButton = document.getElementById("summarizeButton");
@@ -822,10 +822,258 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     // =====================================
+    // SAVED AUDIO RECORDINGS
+    // =====================================
+
+    const recordingsList = document.getElementById("recordingsList");
+    const recordingsCount = document.getElementById("recordingsCount");
+    const recordingsStatus = document.getElementById("recordingsStatus");
+    const recordingsEmpty = document.getElementById("recordingsEmpty");
+    const refreshRecordingsButton = document.getElementById(
+        "refreshRecordingsButton"
+    );
+
+    let savedRecordings = [];
+
+    function formatRecordingDate(timestamp) {
+        const date = new Date(timestamp * 1000);
+
+        if (Number.isNaN(date.getTime())) {
+            return "Unknown date";
+        }
+
+        return date.toLocaleString(undefined, {
+            dateStyle: "medium",
+            timeStyle: "short"
+        });
+    }
+
+    function renderSavedRecordings() {
+
+        if (!recordingsList) return;
+
+        recordingsList.innerHTML = "";
+
+        if (recordingsCount) {
+            recordingsCount.textContent =
+                `${savedRecordings.length} saved recording${savedRecordings.length === 1 ? "" : "s"}`;
+        }
+
+        if (recordingsEmpty) {
+            recordingsEmpty.hidden = savedRecordings.length > 0;
+        }
+
+        savedRecordings.forEach(recording => {
+
+            const card = document.createElement("article");
+            card.className = "recording-card";
+
+            const details = document.createElement("div");
+            details.className = "recording-details";
+
+            const title = document.createElement("strong");
+            title.className = "recording-filename";
+            title.textContent = recording.filename;
+
+            const metadata = document.createElement("div");
+            metadata.className = "recording-metadata";
+
+            const format = document.createElement("span");
+            format.textContent = recording.format;
+
+            const size = document.createElement("span");
+            size.textContent = formatFileSize(recording.size_bytes);
+
+            const date = document.createElement("span");
+            date.textContent = formatRecordingDate(recording.modified_at);
+
+            metadata.append(format, size, date);
+            details.append(title, metadata);
+
+            const transcribeButton = document.createElement("button");
+            transcribeButton.className = "primary-button";
+            transcribeButton.textContent = "Transcribe";
+
+            const transcriptArea = document.createElement("div");
+            transcriptArea.className = "transcript-area";
+            transcriptArea.hidden = true;
+
+            transcribeButton.addEventListener("click", async () => {
+
+                transcribeButton.disabled = true;
+                transcribeButton.textContent = "Transcribing...";
+
+                transcriptArea.hidden = false;
+                transcriptArea.textContent =
+                    "Transcribing locally with Whisper. Please wait...";
+
+                try {
+
+                    const response = await fetch(
+                        `${API_BASE_URL}/api/audio/transcribe`,
+                        {
+                            method: "POST",
+                            headers: {
+                                "Content-Type": "application/json"
+                            },
+                            body: JSON.stringify({
+                                filename: recording.filename
+                            })
+                        }
+                    );
+
+                    const data = await response.json();
+
+                    if (!response.ok) {
+                        throw new Error(
+                            data.detail || "Transcription failed."
+                        );
+                    }
+
+                    transcriptArea.innerHTML = "";
+
+                    const language = document.createElement("p");
+                    language.className = "transcript-language";
+                    language.textContent =
+                        `Detected language: ${data.language} | Confidence: ${(data.language_probability * 100).toFixed(1)}%`;
+
+                    const heading = document.createElement("h3");
+                    heading.textContent = "Original transcript";
+
+                    const transcript = document.createElement("p");
+                    transcript.className = "transcript-text";
+                    transcript.textContent =
+                        data.text || "No speech was detected.";
+
+                    const sendButton = document.createElement("button");
+                    sendButton.className = "secondary-button";
+                    sendButton.textContent = "Send to AI Assistant";
+
+                    sendButton.addEventListener("click", () => {
+
+                        if (!aiSourceText) {
+                            alert("AI Assistant text area was not found.");
+                            return;
+                        }
+
+                        aiSourceText.value = data.text || "";
+
+                        if (aiStatus) {
+                            aiStatus.textContent =
+                                `Transcript loaded from ${recording.filename}.`;
+                        }
+
+                        if (aiResults) aiResults.hidden = true;
+                        if (aiResultActions) aiResultActions.hidden = true;
+
+                        showPage("assistant");
+                        aiSourceText.focus();
+                    });
+
+                    transcriptArea.append(
+                        language,
+                        heading,
+                        transcript,
+                        sendButton
+                    );
+
+                    transcribeButton.textContent = "Transcribed";
+
+                } catch (error) {
+
+                    console.error("Transcription error:", error);
+
+                    transcriptArea.textContent =
+                        `Unable to transcribe recording: ${error.message}`;
+
+                    transcribeButton.textContent = "Retry transcription";
+
+                } finally {
+
+                    transcribeButton.disabled = false;
+                }
+            });
+
+            card.append(
+                details,
+                transcribeButton,
+                transcriptArea
+            );
+
+            recordingsList.appendChild(card);
+        });
+    }
+
+    async function loadSavedRecordings() {
+
+        if (!recordingsList) return;
+
+        if (recordingsStatus) {
+            recordingsStatus.textContent = "Loading saved recordings...";
+        }
+
+        if (refreshRecordingsButton) {
+            refreshRecordingsButton.disabled = true;
+        }
+
+        try {
+
+            const response = await fetch(
+                `${API_BASE_URL}/api/audio/recordings`
+            );
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(
+                    data.detail || "Unable to load recordings."
+                );
+            }
+
+            savedRecordings = Array.isArray(data.recordings)
+                ? data.recordings
+                : [];
+
+            renderSavedRecordings();
+
+            if (recordingsStatus) {
+                recordingsStatus.textContent =
+                    savedRecordings.length > 0
+                        ? "Your recordings are stored locally."
+                        : "No saved recordings are available yet.";
+            }
+
+        } catch (error) {
+
+            console.error("Recording list error:", error);
+
+            if (recordingsStatus) {
+                recordingsStatus.textContent =
+                    `Unable to load recordings: ${error.message}`;
+            }
+
+        } finally {
+
+            if (refreshRecordingsButton) {
+                refreshRecordingsButton.disabled = false;
+            }
+        }
+    }
+
+    if (refreshRecordingsButton) {
+        refreshRecordingsButton.addEventListener(
+            "click",
+            loadSavedRecordings
+        );
+    }
+
+    // =====================================
     // INITIALIZE APPLICATION
     // =====================================
 
     renderMeetings();
+
+    loadSavedRecordings();
 
     showPage("dashboard");
 

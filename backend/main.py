@@ -2,7 +2,8 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from backend.app.api.routes import router
+from backend.app.api.routes import router as api_router
+from backend.app.api.audio_websocket import router as audio_router
 from backend.app.database.database import Base, engine
 from backend.app.models import models
 
@@ -11,6 +12,7 @@ from backend.app.models import models
 Base.metadata.create_all(bind=engine)
 
 
+# Create FastAPI application.
 app = FastAPI(
     title="Parrot.ai API",
     description=(
@@ -24,19 +26,21 @@ app = FastAPI(
 # Allow frontend communication.
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:5501",
-        "http://127.0.0.1:5501",
-    ],
+    allow_origin_regex=r"https?://.*",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
 
-# Register API routes.
-app.include_router(router)
+# Register API routers.
+app.include_router(api_router)
+app.include_router(audio_router)
 
+
+# -------------------------
+# ROOT ENDPOINT
+# -------------------------
 
 @app.get("/")
 def root():
@@ -47,6 +51,10 @@ def root():
     }
 
 
+# -------------------------
+# HEALTH CHECK
+# -------------------------
+
 @app.get("/api/health")
 def health_check():
     return {
@@ -55,6 +63,10 @@ def health_check():
         "version": "1.0.0",
     }
 
+
+# -------------------------
+# APPLICATION INFORMATION
+# -------------------------
 
 @app.get("/api/info")
 def application_info():
@@ -67,5 +79,6 @@ def application_info():
             "Local AI processing",
             "Intelligent summaries",
             "Structured documentation",
+            "Local audio recording storage",
         ],
     }

@@ -29,3 +29,5 @@ storage/audio/*
 # Operating system
 .DS_Store
 Thumbs.db
+
+certs/

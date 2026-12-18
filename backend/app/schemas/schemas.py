@@ -75,3 +75,29 @@ class StructuredDocumentResponse(BaseModel):
     action_items: list[ActionItem]
     model: str
     processing: str
+
+
+# -------------------------
+# AUDIO TRANSCRIPTION SCHEMAS
+# -------------------------
+
+class TranscriptionRequest(BaseModel):
+    filename: str = Field(min_length=1, max_length=255)
+    language: Optional[str] = Field(default=None, max_length=10)
+
+
+class TranscriptionSegment(BaseModel):
+    start: float
+    end: float
+    text: str
+
+
+class TranscriptionResponse(BaseModel):
+    text: str
+    language: str
+    language_probability: float
+    duration: float
+    segments: list[TranscriptionSegment]
+    model: str
+    device: str
+    processing: str
