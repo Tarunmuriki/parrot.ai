@@ -93,11 +93,28 @@ class TranscriptionSegment(BaseModel):
 
 
 class TranscriptionResponse(BaseModel):
+    # Original Whisper transcript
     text: str
+    raw_text: str
+
+    # Gemma-refined transcript
+    corrected_text: str
+    correction_status: str
+
+    # English translation
+    translated_text: str | None = None
+    translation_language: str | None = None
+    translation_status: str
+
+    # Language information
     language: str
     language_probability: float
     duration: float
+
+    # Original Whisper segments and timestamps
     segments: list[TranscriptionSegment]
+
+    # Processing information
     model: str
     device: str
     processing: str

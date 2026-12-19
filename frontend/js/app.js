@@ -38,7 +38,8 @@ document.addEventListener("DOMContentLoaded", () => {
     // AI ASSISTANT ELEMENTS
     // -------------------------------------
 
-    const API_BASE_URL = `${window.location.protocol}//${window.location.hostname}:8000`;
+    const API_BASE_URL =
+        `${window.location.protocol}//${window.location.hostname}:8000`;
 
     const aiSourceText = document.getElementById("aiSourceText");
     const summarizeButton = document.getElementById("summarizeButton");
@@ -519,13 +520,17 @@ document.addEventListener("DOMContentLoaded", () => {
 
     async function callAIEndpoint(endpoint) {
 
+        if (!aiSourceText) return;
+
         const text = aiSourceText.value.trim();
 
         if (!text) {
 
-            aiStatus.textContent = "Please enter some text first.";
-            aiSourceText.focus();
+            if (aiStatus) {
+                aiStatus.textContent = "Please enter some text first.";
+            }
 
+            aiSourceText.focus();
             return;
         }
 
@@ -535,18 +540,20 @@ document.addEventListener("DOMContentLoaded", () => {
         ];
 
         buttons.forEach(button => {
-            button.disabled = true;
+            if (button) button.disabled = true;
         });
 
         if (aiLoader) {
             aiLoader.hidden = false;
         }
 
-        aiStatus.textContent =
-            "Parrot.ai is thinking... Your data is being processed locally.";
+        if (aiStatus) {
+            aiStatus.textContent =
+                "Parrot.ai is thinking... Your data is being processed locally.";
+        }
 
-        aiResults.hidden = true;
-        aiResultActions.hidden = true;
+        if (aiResults) aiResults.hidden = true;
+        if (aiResultActions) aiResultActions.hidden = true;
 
         try {
 
@@ -577,20 +584,24 @@ document.addEventListener("DOMContentLoaded", () => {
 
             displayAIResults(data, endpoint);
 
-            aiStatus.textContent =
-                "AI processing completed successfully.";
+            if (aiStatus) {
+                aiStatus.textContent =
+                    "AI processing completed successfully.";
+            }
 
         } catch (error) {
 
             console.error("Parrot.ai AI API error:", error);
 
-            aiStatus.textContent =
-                `Unable to process your request: ${error.message}`;
+            if (aiStatus) {
+                aiStatus.textContent =
+                    `Unable to process your request: ${error.message}`;
+            }
 
         } finally {
 
             buttons.forEach(button => {
-                button.disabled = false;
+                if (button) button.disabled = false;
             });
 
             if (aiLoader) {
@@ -598,7 +609,7 @@ document.addEventListener("DOMContentLoaded", () => {
             }
         }
 
-    } // IMPORTANT: closes callAIEndpoint()
+    }
 
     // =====================================
     // DISPLAY AI RESULTS
@@ -606,20 +617,24 @@ document.addEventListener("DOMContentLoaded", () => {
 
     function displayAIResults(data, endpoint) {
 
-        aiResults.hidden = false;
-        aiResultActions.hidden = false;
+        if (aiResults) aiResults.hidden = false;
+        if (aiResultActions) aiResultActions.hidden = false;
 
         const isStructured = endpoint === "structured-document";
 
-        resultTitle.textContent =
-            data.title ||
-            (isStructured ? "AI Documentation" : "AI Summary");
+        if (resultTitle) {
+            resultTitle.textContent =
+                data.title ||
+                (isStructured ? "AI Documentation" : "AI Summary");
+        }
 
-        resultSummary.textContent = data.summary || "";
+        if (resultSummary) {
+            resultSummary.textContent = data.summary || "";
+        }
 
-        resultKeyPoints.innerHTML = "";
-        resultImportantInfo.innerHTML = "";
-        resultActionItems.innerHTML = "";
+        if (resultKeyPoints) resultKeyPoints.innerHTML = "";
+        if (resultImportantInfo) resultImportantInfo.innerHTML = "";
+        if (resultActionItems) resultActionItems.innerHTML = "";
 
         const keyPoints = Array.isArray(data.key_points)
             ? data.key_points
@@ -635,13 +650,13 @@ document.addEventListener("DOMContentLoaded", () => {
             : [];
 
         const keyPointsSection =
-            resultKeyPoints.closest(".ai-result-section");
+            resultKeyPoints?.closest(".ai-result-section");
 
         const importantSection =
-            resultImportantInfo.closest(".ai-result-section");
+            resultImportantInfo?.closest(".ai-result-section");
 
         const actionSection =
-            resultActionItems.closest(".ai-result-section");
+            resultActionItems?.closest(".ai-result-section");
 
         if (keyPointsSection) {
             keyPointsSection.hidden =
@@ -731,10 +746,12 @@ document.addEventListener("DOMContentLoaded", () => {
 
         copyResultButton.addEventListener("click", async () => {
 
-            const resultText = aiResults.innerText.trim();
+            const resultText = aiResults?.innerText.trim();
 
             if (!resultText) {
-                aiStatus.textContent = "There is no result to copy.";
+                if (aiStatus) {
+                    aiStatus.textContent = "There is no result to copy.";
+                }
                 return;
             }
 
@@ -742,19 +759,22 @@ document.addEventListener("DOMContentLoaded", () => {
 
                 await navigator.clipboard.writeText(resultText);
 
-                aiStatus.textContent =
-                    "AI result copied successfully!";
+                if (aiStatus) {
+                    aiStatus.textContent =
+                        "AI result copied successfully!";
+                }
 
             } catch (error) {
 
-                aiStatus.textContent =
-                    "Unable to copy. Please check clipboard permissions.";
+                if (aiStatus) {
+                    aiStatus.textContent =
+                        "Unable to copy. Please check clipboard permissions.";
+                }
 
                 console.error("Clipboard error:", error);
             }
         });
     }
-
 
     // -------------------------------------
     // DOWNLOAD AI RESULT AS TXT
@@ -764,10 +784,12 @@ document.addEventListener("DOMContentLoaded", () => {
 
         downloadResultButton.addEventListener("click", () => {
 
-            const resultText = aiResults.innerText.trim();
+            const resultText = aiResults?.innerText.trim();
 
             if (!resultText) {
-                aiStatus.textContent = "There is no result to download.";
+                if (aiStatus) {
+                    aiStatus.textContent = "There is no result to download.";
+                }
                 return;
             }
 
@@ -781,7 +803,7 @@ document.addEventListener("DOMContentLoaded", () => {
             const link = document.createElement("a");
 
             const documentTitle =
-                resultTitle.textContent.trim() || "Parrot_AI_Result";
+                resultTitle?.textContent.trim() || "Parrot_AI_Result";
 
             const safeFileName = documentTitle
                 .replace(/[<>:"/\\|?*]/g, "")
@@ -796,8 +818,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
             URL.revokeObjectURL(downloadURL);
 
-            aiStatus.textContent =
-                "Your AI result has been downloaded successfully.";
+            if (aiStatus) {
+                aiStatus.textContent =
+                    "Your AI result has been downloaded successfully.";
+            }
         });
     }
 
@@ -809,15 +833,19 @@ document.addEventListener("DOMContentLoaded", () => {
 
         clearTextButton.addEventListener("click", () => {
 
-            aiSourceText.value = "";
+            if (aiSourceText) {
+                aiSourceText.value = "";
+            }
 
-            aiResults.hidden = true;
-            aiResultActions.hidden = true;
+            if (aiResults) aiResults.hidden = true;
+            if (aiResultActions) aiResultActions.hidden = true;
 
-            aiStatus.textContent =
-                "Your text and previous results have been cleared.";
+            if (aiStatus) {
+                aiStatus.textContent =
+                    "Your text and previous results have been cleared.";
+            }
 
-            aiSourceText.focus();
+            if (aiSourceText) aiSourceText.focus();
         });
     }
 
@@ -829,6 +857,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const recordingsCount = document.getElementById("recordingsCount");
     const recordingsStatus = document.getElementById("recordingsStatus");
     const recordingsEmpty = document.getElementById("recordingsEmpty");
+
     const refreshRecordingsButton = document.getElementById(
         "refreshRecordingsButton"
     );
@@ -836,6 +865,7 @@ document.addEventListener("DOMContentLoaded", () => {
     let savedRecordings = [];
 
     function formatRecordingDate(timestamp) {
+
         const date = new Date(timestamp * 1000);
 
         if (Number.isNaN(date.getTime())) {
@@ -847,6 +877,164 @@ document.addEventListener("DOMContentLoaded", () => {
             timeStyle: "short"
         });
     }
+
+    // -------------------------------------
+    // SEND TRANSCRIPT TO AI ASSISTANT
+    // -------------------------------------
+
+    function sendTranscriptToAssistant(text, recordingName, transcriptType) {
+
+        if (!aiSourceText) {
+            alert("AI Assistant text area was not found.");
+            return;
+        }
+
+        if (!text || !text.trim()) {
+            alert("No transcript is available to send.");
+            return;
+        }
+
+        aiSourceText.value = text;
+
+        if (aiStatus) {
+            aiStatus.textContent =
+                `${transcriptType} loaded from ${recordingName}.`;
+        }
+
+        if (aiResults) aiResults.hidden = true;
+        if (aiResultActions) aiResultActions.hidden = true;
+
+        showPage("assistant");
+        aiSourceText.focus();
+    }
+
+    // -------------------------------------
+    // CREATE TRANSCRIPT SECTION
+    // -------------------------------------
+
+    function createTranscriptSection(titleText, transcriptText) {
+
+        const section = document.createElement("section");
+        section.className = "transcript-result-section";
+
+        const heading = document.createElement("h3");
+        heading.textContent = titleText;
+
+        const paragraph = document.createElement("p");
+        paragraph.className = "transcript-text";
+        paragraph.textContent =
+            transcriptText || "No speech was detected.";
+
+        section.append(heading, paragraph);
+
+        return section;
+    }
+
+    // -------------------------------------
+    // RENDER TRANSCRIPTION RESULTS
+    // -------------------------------------
+
+    function renderTranscriptionResults(
+        transcriptArea,
+        data,
+        recording
+    ) {
+
+        transcriptArea.innerHTML = "";
+
+        // Language information
+
+        const language = document.createElement("p");
+        language.className = "transcript-language";
+
+        const confidence = Number(data.language_probability);
+
+        language.textContent =
+            `Detected language: ${data.language || "Unknown"} | ` +
+            `Confidence: ${
+                Number.isFinite(confidence)
+                    ? (confidence * 100).toFixed(1) + "%"
+                    : "Unavailable"
+            }`;
+
+        transcriptArea.appendChild(language);
+
+        // Original transcript
+
+        const originalSection = createTranscriptSection(
+            "Original transcript",
+            data.text
+        );
+
+        transcriptArea.appendChild(originalSection);
+
+        // English translation
+
+        const translationText = data.translated_text;
+
+        if (translationText && translationText.trim()) {
+
+            const translationSection = createTranscriptSection(
+                "English translation",
+                translationText
+            );
+
+            transcriptArea.appendChild(translationSection);
+
+        } else {
+
+            const unavailable = document.createElement("p");
+            unavailable.className = "transcript-translation-status";
+            unavailable.textContent =
+                "English translation is not available for this recording.";
+
+            transcriptArea.appendChild(unavailable);
+        }
+
+        // Send original transcript to AI
+
+        const originalButton = document.createElement("button");
+        originalButton.className = "secondary-button";
+        originalButton.textContent = "Send original transcript to AI Assistant";
+
+        originalButton.addEventListener("click", () => {
+
+            sendTranscriptToAssistant(
+                data.text,
+                recording.filename,
+                "Original transcript"
+            );
+
+        });
+
+        transcriptArea.appendChild(originalButton);
+
+        // Send English translation to AI
+
+        if (translationText && translationText.trim()) {
+
+            const translationButton = document.createElement("button");
+            translationButton.className = "secondary-button";
+            translationButton.textContent =
+                "Send English translation to AI Assistant";
+
+            translationButton.addEventListener("click", () => {
+
+                sendTranscriptToAssistant(
+                    translationText,
+                    recording.filename,
+                    "English translation"
+                );
+
+            });
+
+            transcriptArea.appendChild(translationButton);
+        }
+    }
+
+    // -------------------------------------
+    // RENDER SAVED RECORDINGS
+    // -------------------------------------
 
     function renderSavedRecordings() {
 
@@ -898,6 +1086,10 @@ document.addEventListener("DOMContentLoaded", () => {
             transcriptArea.className = "transcript-area";
             transcriptArea.hidden = true;
 
+            // ---------------------------------
+            // TRANSCRIBE RECORDING
+            // ---------------------------------
+
             transcribeButton.addEventListener("click", async () => {
 
                 transcribeButton.disabled = true;
@@ -930,51 +1122,10 @@ document.addEventListener("DOMContentLoaded", () => {
                         );
                     }
 
-                    transcriptArea.innerHTML = "";
-
-                    const language = document.createElement("p");
-                    language.className = "transcript-language";
-                    language.textContent =
-                        `Detected language: ${data.language} | Confidence: ${(data.language_probability * 100).toFixed(1)}%`;
-
-                    const heading = document.createElement("h3");
-                    heading.textContent = "Original transcript";
-
-                    const transcript = document.createElement("p");
-                    transcript.className = "transcript-text";
-                    transcript.textContent =
-                        data.text || "No speech was detected.";
-
-                    const sendButton = document.createElement("button");
-                    sendButton.className = "secondary-button";
-                    sendButton.textContent = "Send to AI Assistant";
-
-                    sendButton.addEventListener("click", () => {
-
-                        if (!aiSourceText) {
-                            alert("AI Assistant text area was not found.");
-                            return;
-                        }
-
-                        aiSourceText.value = data.text || "";
-
-                        if (aiStatus) {
-                            aiStatus.textContent =
-                                `Transcript loaded from ${recording.filename}.`;
-                        }
-
-                        if (aiResults) aiResults.hidden = true;
-                        if (aiResultActions) aiResultActions.hidden = true;
-
-                        showPage("assistant");
-                        aiSourceText.focus();
-                    });
-
-                    transcriptArea.append(
-                        language,
-                        heading,
-                        transcript,
-                        sendButton
+                    renderTranscriptionResults(
+                        transcriptArea,
+                        data,
+                        recording
                     );
 
                     transcribeButton.textContent = "Transcribed";
@@ -1003,6 +1154,10 @@ document.addEventListener("DOMContentLoaded", () => {
             recordingsList.appendChild(card);
         });
     }
+
+    // -------------------------------------
+    // LOAD SAVED RECORDINGS
+    // -------------------------------------
 
     async function loadSavedRecordings() {
 
@@ -1061,6 +1216,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     if (refreshRecordingsButton) {
+
         refreshRecordingsButton.addEventListener(
             "click",
             loadSavedRecordings

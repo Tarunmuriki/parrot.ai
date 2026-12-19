@@ -1,7 +1,14 @@
+
 from pathlib import Path
 from threading import Lock
 
 from faster_whisper import WhisperModel
+
+from backend.app.services.ai_service import (
+    correct_transcript,
+    translate_transcript,
+    AIServiceError,
+)
 
 
 # ==========================================
@@ -14,6 +21,7 @@ COMPUTE_TYPE = "int8"
 
 _model = None
 _model_lock = Lock()
+
 
 # ==========================================
 # LOAD WHISPER MODEL
@@ -36,6 +44,34 @@ def get_model():
                 print("Whisper model loaded successfully!")
 
     return _model
+
+
+# ==========================================
+# EXTRACT TRANSCRIPT
+# ==========================================
+
+def extract_segments(segments):
+    transcript_segments = []
+
+    for segment in segments:
+        text = segment.text.strip()
+
+        if not text:
+            continue
+
+        transcript_segments.append({
+            "start": round(segment.start, 2),
+            "end": round(segment.end, 2),
+            "text": text
+        })
+
+    full_text = " ".join(
+        segment["text"]
+        for segment in transcript_segments
+    )
+
+    return full_text, transcript_segments
+
 
 # ==========================================
 # TRANSCRIBE AUDIO
@@ -61,7 +97,11 @@ def transcribe_audio(
     print(f"Transcribing audio: {audio_file.name}")
     print(f"Language setting: {language or 'Automatic detection'}")
 
-    segments, info = model.transcribe(
+    # --------------------------------------
+    # 1. WHISPER ORIGINAL TRANSCRIPTION
+    # --------------------------------------
+
+    original_segments, info = model.transcribe(
         str(audio_file),
         language=language,
         task="transcribe",
@@ -70,28 +110,99 @@ def transcribe_audio(
         condition_on_previous_text=True
     )
 
-    transcript_segments = []
-
-    for segment in segments:
-        text = segment.text.strip()
-
-        if not text:
-            continue
-
-        transcript_segments.append({
-            "start": round(segment.start, 2),
-            "end": round(segment.end, 2),
-            "text": text
-        })
-
-    full_transcript = " ".join(
-        segment["text"]
-        for segment in transcript_segments
+    raw_text, transcript_segments = extract_segments(
+        original_segments
     )
 
+    detected_language = info.language
+
+    print("Whisper transcription completed!")
+    print(f"Detected language: {detected_language}")
+
+    # --------------------------------------
+    # 2. GEMMA TRANSCRIPT REFINEMENT
+    # --------------------------------------
+
+    corrected_text = raw_text
+    correction_status = "fallback"
+
+    if raw_text:
+
+        try:
+            print("Refining transcript using local Gemma...")
+
+            refined = correct_transcript(
+                raw_text,
+                detected_language
+            )
+
+            if refined and refined.strip():
+                corrected_text = refined.strip()
+                correction_status = "completed"
+
+                print("Transcript refinement completed!")
+
+            else:
+                print("Gemma returned an empty correction.")
+                print("Keeping the original Whisper transcript.")
+
+        except Exception as exc:
+            print(f"Transcript refinement failed: {exc}")
+            print("Keeping the original Whisper transcript.")
+
+    # --------------------------------------
+    # 3. GEMMA ENGLISH TRANSLATION
+    # --------------------------------------
+
+    translated_text = None
+    translation_language = None
+    translation_status = "unavailable"
+
+    if corrected_text:
+
+        if detected_language == "en":
+
+            translated_text = corrected_text
+            translation_language = "en"
+            translation_status = "not_required"
+
+        else:
+
+            try:
+                print("Translating refined transcript using local Gemma...")
+
+                translation = translate_transcript(
+                    corrected_text,
+                    detected_language
+                )
+
+                if translation and translation.strip():
+                    translated_text = translation.strip()
+                    translation_language = "en"
+                    translation_status = "completed"
+
+                    print("English translation completed!")
+
+                else:
+                    print("Gemma returned an empty translation.")
+
+            except Exception as exc:
+                print(f"Translation failed: {exc}")
+                print("Original and refined transcripts are preserved.")
+
+    # --------------------------------------
+    # 4. FINAL RESPONSE
+    # --------------------------------------
+
     result = {
-        "text": full_transcript,
-        "language": info.language,
+        "text": raw_text,
+        "raw_text": raw_text,
+        "corrected_text": corrected_text,
+        "translated_text": translated_text,
+        "translation_language": translation_language,
+        "correction_status": correction_status,
+        "translation_status": translation_status,
+        "language": detected_language,
         "language_probability": round(
             info.language_probability, 4
         ),
@@ -101,11 +212,13 @@ def transcribe_audio(
         "device": DEVICE
     }
 
-    print("Transcription completed successfully!")
-    print(f"Detected language: {info.language}")
+    print("Transcription pipeline completed!")
+    print(f"Detected language: {detected_language}")
     print(
         f"Language confidence: "
         f"{info.language_probability * 100:.2f}%"
     )
+    print(f"Correction status: {correction_status}")
+    print(f"Translation status: {translation_status}")
 
     return result

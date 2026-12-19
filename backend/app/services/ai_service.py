@@ -1,6 +1,11 @@
 
+import json
 import requests
 
+
+# ==========================================
+# LOCAL OLLAMA CONFIGURATION
+# ==========================================
 
 OLLAMA_URL = "http://127.0.0.1:11434"
 OLLAMA_MODEL = "gemma4:latest"
@@ -10,6 +15,10 @@ class AIServiceError(Exception):
     """Raised when the local AI service fails."""
     pass
 
+
+# ==========================================
+# GENERATE LOCAL AI RESPONSE
+# ==========================================
 
 def generate_response(prompt: str) -> str:
     """Generate a response using the local Ollama model."""
@@ -64,6 +73,100 @@ def generate_response(prompt: str) -> str:
         ) from exc
 
 
+# ==========================================
+# TRANSCRIPT CORRECTION
+# ==========================================
+
+def correct_transcript(
+    transcript: str,
+    language: str,
+) -> str:
+    """
+    Refine a Whisper transcript using the local AI model.
+
+    Preserve the original language, script, meaning and names.
+    """
+
+    if not transcript or not transcript.strip():
+        raise ValueError("Transcript cannot be empty.")
+
+    if not language or not language.strip():
+        raise ValueError("Source language cannot be empty.")
+
+    prompt = f"""
+You are Parrot.ai, a private on-device transcription refinement assistant.
+
+Your task is to carefully review a speech-to-text transcript.
+
+SOURCE LANGUAGE CODE:
+{language}
+
+RAW WHISPER TRANSCRIPT:
+{transcript}
+
+INSTRUCTIONS:
+
+1. Keep the output in the same language and writing script as the source.
+2. Correct clear spelling, grammar and obvious speech-recognition mistakes.
+3. Preserve the speaker's original meaning and intention.
+4. Preserve names, numbers, technical terms and important details.
+5. Preserve natural code-switching between languages.
+6. Do not translate the transcript.
+7. Do not invent words or information that cannot reasonably be inferred.
+8. If a word is uncertain, prefer the original wording over guessing.
+9. Do not summarize or shorten the transcript.
+10. Return only the refined transcript.
+
+REFINED TRANSCRIPT:
+"""
+
+    return generate_response(prompt)
+
+
+# ==========================================
+# ENGLISH TRANSLATION
+# ==========================================
+
+def translate_transcript(
+    transcript: str,
+    source_language: str,
+) -> str:
+    """Translate a refined transcript into English locally."""
+
+    if not transcript or not transcript.strip():
+        raise ValueError("Transcript cannot be empty.")
+
+    prompt = f"""
+You are Parrot.ai, a private on-device translation assistant.
+
+Translate the following refined transcript into natural, accurate English.
+
+SOURCE LANGUAGE CODE:
+{source_language}
+
+REFINED SOURCE TRANSCRIPT:
+{transcript}
+
+INSTRUCTIONS:
+
+1. Preserve the exact meaning and intention.
+2. Do not summarize or omit information.
+3. Preserve names, numbers, dates and technical terms.
+4. Translate naturally without adding new information.
+5. Preserve the speaker's tone where possible.
+6. If a phrase is ambiguous, do not invent its meaning.
+7. Return only the English translation.
+
+ENGLISH TRANSLATION:
+"""
+
+    return generate_response(prompt)
+
+
+# ==========================================
+# SUMMARIZATION
+# ==========================================
+
 def summarize_text(text: str) -> str:
     """Summarize supplied text using the local AI model."""
 
@@ -89,14 +192,12 @@ TEXT:
     return generate_response(prompt)
 
 
-import json
-
+# ==========================================
+# STRUCTURED DOCUMENTATION
+# ==========================================
 
 def generate_structured_document(text: str) -> dict:
-    """
-    Convert supplied text into structured documentation
-    using the local AI model.
-    """
+    """Generate structured documentation using the local AI model."""
 
     if not text or not text.strip():
         raise ValueError("Text cannot be empty.")
