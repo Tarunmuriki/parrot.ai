@@ -1602,3 +1602,803 @@ input:focus-visible {
         gap: 6px;
     }
 }
+
+/* Recording action buttons */
+.recording-actions {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.recording-actions button {
+    width: auto;
+}
+
+/* =========================================
+   PARROT.AI — FIGMA INSPIRED DESIGN SYSTEM
+   Visual refresh — December 2026
+========================================= */
+
+:root {
+    --background: #f5f7fa;
+    --surface: #ffffff;
+    --sidebar: #182b3a;
+    --sidebar-muted: #a9bac6;
+    --text: #253746;
+    --muted: #82919d;
+    --accent: #319b87;
+    --accent-light: #e5f4f0;
+    --border: #e8edf1;
+    --green: #319b87;
+    --shadow: 0 5px 22px rgba(31, 55, 73, 0.055);
+    --font-main: "DM Sans", sans-serif;
+    --font-heading: "DM Sans", sans-serif;
+}
+
+/* Main background */
+
+body {
+    background: var(--background);
+    color: var(--text);
+}
+
+/* Sidebar */
+
+.sidebar {
+    background: var(--sidebar);
+    border-right: 1px solid rgba(255,255,255,0.06);
+    padding: 28px 20px 20px;
+}
+
+.brand {
+    padding-bottom: 8px;
+}
+
+.brand-logo {
+    width: 43px;
+    height: 43px;
+}
+
+.workspace-label {
+    margin-top: 43px;
+    color: #8299a9;
+}
+
+.nav-item {
+    border-radius: 10px;
+    padding: 13px 14px;
+    transition: all 0.2s ease;
+}
+
+.nav-item:hover {
+    background: rgba(255,255,255,0.08);
+}
+
+.nav-item.active {
+    background: rgba(49,155,135,0.20);
+    color: #ffffff;
+    box-shadow: inset 3px 0 #48c1a6;
+}
+
+.nav-icon {
+    color: #9eb6c4;
+}
+
+.nav-item.active .nav-icon {
+    color: #67d3b8;
+}
+
+.privacy-card {
+    background: rgba(255,255,255,0.055);
+    border-color: rgba(255,255,255,0.09);
+    border-radius: 12px;
+}
+
+/* Main content */
+
+.main-content {
+    background: var(--background);
+}
+
+.topbar {
+    border-bottom-color: var(--border);
+}
+
+.breadcrumb strong {
+    color: var(--text);
+}
+
+.local-status {
+    color: var(--green);
+}
+
+/* Page spacing */
+
+.page {
+    padding-top: 32px;
+    padding-bottom: 40px;
+}
+
+/* Welcome section */
+
+.welcome-section {
+    background: linear-gradient(120deg, #e8f4f1 0%, #edf2fa 100%);
+    border: 1px solid #e2eceb;
+    border-radius: 18px;
+    padding: 42px 44px;
+    box-shadow: var(--shadow);
+}
+
+.eyebrow {
+    color: var(--accent);
+}
+
+.welcome-section h1,
+.page-heading h1 {
+    font-family: var(--font-heading);
+    letter-spacing: -1.4px;
+    color: #253746;
+}
+
+.welcome-section h1 span,
+.page-heading h1 span {
+    color: var(--accent);
+}
+
+.welcome-description {
+    color: #71818c;
+    line-height: 1.8;
+}
+
+/* Section headings */
+
+.section-heading {
+    margin-top: 34px;
+    margin-bottom: 20px;
+}
+
+.section-heading h2,
+.panel-heading h2 {
+    color: var(--text);
+    font-weight: 700;
+    letter-spacing: -0.4px;
+}
+
+.section-heading p,
+.panel-heading p {
+    color: var(--muted);
+}
+
+/* Statistics cards */
+
+.stats-grid {
+    gap: 18px;
+}
+
+.stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 15px;
+    box-shadow: var(--shadow);
+    padding: 23px;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.stat-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 10px 28px rgba(31,55,73,0.09);
+}
+
+.stat-top {
+    color: var(--muted);
+}
+
+.stat-icon {
+    background: var(--accent-light);
+    color: var(--accent);
+    border-radius: 10px;
+    padding: 9px;
+}
+
+.stat-card h3 {
+    color: var(--text);
+    font-size: 29px;
+    font-weight: 700;
+}
+
+.stat-card p {
+    color: var(--muted);
+}
+
+/* Dashboard panels */
+
+.panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    box-shadow: var(--shadow);
+    padding: 24px;
+}
+
+.panel-heading {
+    margin-bottom: 22px;
+}
+
+/* Buttons */
+
+.primary-button {
+    background: var(--accent);
+    color: #ffffff;
+    border-radius: 10px;
+    transition: all 0.2s ease;
+}
+
+.primary-button:hover {
+    background: #278773;
+    transform: translateY(-1px);
+}
+
+.secondary-button {
+    border-radius: 9px;
+}
+
+.quick-action {
+    border-radius: 11px;
+    transition: background 0.2s ease;
+}
+
+.quick-action:hover {
+    background: #f1f7f6;
+}
+
+/* Privacy banner */
+
+.privacy-banner {
+    background: #e9f4f1;
+    border: 1px solid #dcece7;
+    border-radius: 14px;
+}
+
+/* Consistent form controls */
+
+input,
+textarea,
+select {
+    border-color: var(--border);
+    border-radius: 9px;
+}
+
+input:focus,
+textarea:focus,
+select:focus {
+    border-color: var(--accent);
+    outline-color: var(--accent);
+}
+
+/* Recording cards */
+
+.recording-card {
+    border-color: var(--border);
+    border-radius: 14px;
+    box-shadow: var(--shadow);
+    transition: box-shadow 0.2s ease;
+}
+
+.recording-card:hover {
+    box-shadow: 0 8px 24px rgba(31,55,73,0.08);
+}
+
+.recording-filename {
+    color: var(--text);
+}
+
+/* Responsive adjustments */
+
+@media (max-width: 700px) {
+    .main-content {
+        padding-left: 18px;
+        padding-right: 18px;
+    }
+
+    .welcome-section {
+        padding: 28px 23px;
+        border-radius: 14px;
+    }
+
+    .stat-card {
+        padding: 17px;
+    }
+
+    .panel {
+        padding: 19px;
+    }
+}
+
+
+/* =========================================
+   PARROT.AI — PREMIUM RECORDER REDESIGN
+========================================= */
+
+.recorder-panel {
+    padding: 34px;
+    margin-bottom: 28px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    box-shadow: var(--shadow);
+}
+
+.recorder-heading {
+    text-align: center;
+    margin-bottom: 30px;
+}
+
+.recorder-heading .upload-icon-large {
+    width: 76px;
+    height: 76px;
+    margin: 0 auto 20px;
+    background: #e6f4f0;
+    color: #278f7c;
+    font-size: 0;
+}
+
+.recorder-heading .upload-icon-large::before {
+    content: "🎙";
+    font-size: 34px;
+}
+
+.recorder-heading h2 {
+    font-family: var(--font-main);
+    font-size: 23px;
+    font-weight: 700;
+    color: var(--text);
+    margin-bottom: 8px;
+}
+
+.recorder-heading p {
+    color: var(--muted);
+    font-size: 14px;
+}
+
+.recorder-name-field {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    max-width: 520px;
+    margin: 0 auto 24px;
+}
+
+.recorder-name-field label {
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.recorder-name-field input {
+    width: 100%;
+    padding: 13px 15px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--background);
+    color: var(--text);
+    font-family: var(--font-main);
+    font-size: 14px;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.recorder-name-field input:focus {
+    border-color: var(--green);
+    box-shadow: 0 0 0 3px rgba(49, 155, 135, 0.12);
+}
+
+.recording-timer {
+    text-align: center;
+    font-size: 42px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    font-variant-numeric: tabular-nums;
+    color: var(--text);
+    margin: 20px 0 8px;
+}
+
+.recording-status {
+    text-align: center;
+    color: var(--muted);
+    font-size: 13px;
+    margin-bottom: 24px;
+}
+
+.recorder-controls,
+.recording-save-area {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.recorder-controls button,
+.recording-save-area button {
+    width: auto;
+    min-width: 110px;
+    min-height: 45px;
+    padding: 11px 20px;
+    border-radius: 10px;
+    font-family: var(--font-main);
+    font-size: 13px;
+    font-weight: 600;
+    transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.recorder-controls button:not(:disabled):hover,
+.recording-save-area button:not(:disabled):hover {
+    transform: translateY(-2px);
+    box-shadow: 0 5px 14px rgba(31, 55, 73, 0.12);
+}
+
+.recorder-controls button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.recording-save-area {
+    margin-top: 22px;
+    padding-top: 20px;
+    border-top: 1px solid var(--border);
+}
+
+.recording-save-area p {
+    width: 100%;
+    text-align: center;
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.upload-divider {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin: 30px 0;
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1.2px;
+}
+
+.upload-divider::before,
+.upload-divider::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+}
+
+.upload-zone {
+    padding: 48px 24px;
+    border: 2px dashed #cbded9;
+    border-radius: 16px;
+    background: #f8fbfa;
+    transition: background 0.2s, border-color 0.2s;
+}
+
+.upload-zone.drag-over {
+    background: #eaf6f2;
+    border-color: #319b87;
+}
+
+.upload-zone .upload-icon-large {
+    background: #e6f4f0;
+    color: #278f7c;
+}
+
+.upload-zone h2 {
+    font-family: var(--font-main);
+    font-weight: 700;
+    color: var(--text);
+}
+
+.upload-zone > p {
+    font-size: 13px;
+}
+
+.file-support {
+    font-size: 11px;
+}
+
+.upload-note {
+    border-radius: 12px;
+    background: #edf7f4;
+    color: #278f7c;
+    padding: 17px;
+}
+
+.upload-note p {
+    font-size: 12px;
+}
+
+@media (max-width: 600px) {
+    .recorder-panel {
+        padding: 22px 16px;
+    }
+
+    .recorder-controls,
+    .recording-save-area {
+        gap: 9px;
+    }
+
+    .recorder-controls button,
+    .recording-save-area button {
+        flex: 1 1 40%;
+        min-width: 0;
+    }
+
+    .recording-timer {
+        font-size: 36px;
+    }
+
+    .upload-zone {
+        padding: 35px 14px;
+    }
+}
+
+
+/* =========================================
+   PARROT.AI — AI ASSISTANT WORKSPACE REDESIGN
+========================================= */
+
+#assistantPage .page-heading {
+    margin-bottom: 28px;
+}
+
+#assistantPage .assistant-panel {
+    width: 100%;
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 36px;
+    background: #ffffff;
+    border: 1px solid #e7edf0;
+    border-radius: 20px;
+    box-shadow: 0 12px 35px rgba(24, 43, 58, 0.055);
+}
+
+#assistantPage .assistant-welcome {
+    padding: 8px 10px 28px;
+    text-align: center;
+}
+
+#assistantPage .assistant-symbol {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 54px;
+    height: 54px;
+    margin: 0 auto 18px;
+    border-radius: 17px;
+    background: #eaf5f2;
+    color: #319b87;
+    font-size: 30px;
+}
+
+#assistantPage .assistant-welcome h2 {
+    margin: 0 0 10px;
+    color: #182b3a;
+    font-family: "DM Sans", sans-serif;
+    font-size: 24px;
+    font-weight: 700;
+    letter-spacing: -0.6px;
+}
+
+#assistantPage .assistant-welcome p {
+    max-width: 520px;
+    margin: 0 auto;
+    color: #75838c;
+    font-size: 13px;
+    line-height: 1.8;
+}
+
+#assistantPage .ai-input-section {
+    margin-top: 8px;
+}
+
+#assistantPage .ai-input-section label {
+    display: block;
+    margin-bottom: 11px;
+    color: #263b49;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+#assistantPage #aiSourceText {
+    width: 100%;
+    min-height: 230px;
+    padding: 20px;
+    border: 1px solid #dce5e9;
+    border-radius: 13px;
+    background: #fbfcfd;
+    color: #263b49;
+    font-family: "DM Sans", sans-serif;
+    font-size: 14px;
+    line-height: 1.8;
+    resize: vertical;
+    box-sizing: border-box;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+}
+
+#assistantPage #aiSourceText:focus {
+    outline: none;
+    border-color: #319b87;
+    background: #ffffff;
+    box-shadow: 0 0 0 4px rgba(49, 155, 135, 0.11);
+}
+
+#assistantPage #aiSourceText::placeholder {
+    color: #a0adb4;
+}
+
+#assistantPage .ai-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 18px;
+}
+
+#assistantPage .ai-actions button,
+#assistantPage .ai-result-actions button {
+    min-height: 44px;
+    padding: 11px 20px;
+    border-radius: 10px;
+    font-family: "DM Sans", sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+}
+
+#assistantPage .ai-actions button:hover,
+#assistantPage .ai-result-actions button:hover {
+    transform: translateY(-1px);
+}
+
+#assistantPage .ai-actions .primary-button {
+    background: #319b87;
+    box-shadow: 0 5px 13px rgba(49, 155, 135, 0.16);
+}
+
+#assistantPage .ai-actions .primary-button:hover {
+    background: #278875;
+    box-shadow: 0 7px 16px rgba(49, 155, 135, 0.22);
+}
+
+#assistantPage .ai-actions .secondary-button,
+#assistantPage .ai-result-actions .secondary-button {
+    border: 1px solid #dce6e8;
+    background: #ffffff;
+    color: #344b58;
+}
+
+#assistantPage .ai-actions button:disabled {
+    transform: none;
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+#assistantPage .ai-status-container {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-height: 28px;
+    margin-top: 12px;
+}
+
+#assistantPage #aiStatus {
+    margin: 0;
+    color: #819099;
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+#assistantPage #aiResults {
+    margin-top: 28px;
+    padding-top: 26px;
+    border-top: 1px solid #e8eef0;
+}
+
+#assistantPage .ai-result-section {
+    margin-bottom: 16px;
+    padding: 22px;
+    border: 1px solid #e7edef;
+    border-radius: 14px;
+    background: #fbfcfc;
+}
+
+#assistantPage .ai-result-section h3 {
+    margin: 0 0 12px;
+    color: #203746;
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1.5;
+}
+
+#assistantPage .ai-result-section p,
+#assistantPage .ai-result-section li {
+    color: #586b75;
+    font-size: 13px;
+    line-height: 1.85;
+}
+
+#assistantPage .ai-result-section p {
+    margin: 0;
+}
+
+#assistantPage .ai-result-section ul {
+    margin: 0;
+    padding-left: 21px;
+}
+
+#assistantPage .ai-result-section li {
+    margin-bottom: 7px;
+}
+
+#assistantPage .ai-action-item {
+    margin-bottom: 10px;
+    padding: 16px;
+    border: 1px solid #e5edef;
+    border-radius: 11px;
+    background: #ffffff;
+}
+
+#assistantPage .ai-action-item strong {
+    color: #263e4b;
+}
+
+#assistantPage .ai-action-item p {
+    color: #71818a;
+}
+
+#assistantPage .ai-result-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 24px;
+}
+
+#assistantPage #aiResults[hidden],
+#assistantPage #aiResultActions[hidden],
+#assistantPage #aiLoader[hidden] {
+    display: none !important;
+}
+
+@media (max-width: 700px) {
+    #assistantPage .assistant-panel {
+        padding: 24px 18px;
+        border-radius: 16px;
+    }
+
+    #assistantPage .assistant-welcome h2 {
+        font-size: 21px;
+    }
+
+    #assistantPage #aiSourceText {
+        min-height: 190px;
+        padding: 15px;
+    }
+
+    #assistantPage .ai-actions,
+    #assistantPage .ai-result-actions {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    #assistantPage .ai-actions button,
+    #assistantPage .ai-result-actions button {
+        width: 100%;
+    }
+
+    #assistantPage .ai-result-section {
+        padding: 17px;
+    }
+}
+

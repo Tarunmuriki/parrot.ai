@@ -19,9 +19,14 @@ MODEL_SIZE = "small"
 DEVICE = "cpu"
 COMPUTE_TYPE = "int8"
 
+# Project root directory
+BASE_DIR = Path(__file__).resolve().parents[3]
+
+# Local Whisper model directory
+MODEL_PATH = BASE_DIR / "models" / "whisper-small"
+
 _model = None
 _model_lock = Lock()
-
 
 # ==========================================
 # LOAD WHISPER MODEL
@@ -33,18 +38,46 @@ def get_model():
     if _model is None:
         with _model_lock:
             if _model is None:
-                print(f"Loading Whisper model: {MODEL_SIZE}...")
+
+                print("Loading local Whisper model...")
+
+                # Verify local model directory
+                if not MODEL_PATH.is_dir():
+                    raise FileNotFoundError(
+                        f"Local Whisper model directory not found: {MODEL_PATH}"
+                    )
+
+                # Verify required model files
+                required_files = [
+                    "model.bin",
+                    "config.json",
+                    "tokenizer.json",
+                    "vocabulary.txt"
+                ]
+
+                missing_files = [
+                    filename
+                    for filename in required_files
+                    if not (MODEL_PATH / filename).is_file()
+                ]
+
+                if missing_files:
+                    raise FileNotFoundError(
+                        f"Missing Whisper model files: {missing_files}"
+                    )
+
+                print(f"Model location: {MODEL_PATH}")
 
                 _model = WhisperModel(
-                    MODEL_SIZE,
+                    str(MODEL_PATH),
                     device=DEVICE,
-                    compute_type=COMPUTE_TYPE
+                    compute_type=COMPUTE_TYPE,
+                    local_files_only=True
                 )
 
-                print("Whisper model loaded successfully!")
+                print("Local Whisper model loaded successfully!")
 
     return _model
-
 
 # ==========================================
 # EXTRACT TRANSCRIPT

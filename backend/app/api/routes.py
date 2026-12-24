@@ -1,7 +1,16 @@
 ﻿
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import (
+    APIRouter,
+    Depends,
+    HTTPException,
+    status,
+    UploadFile,
+    File,
+    Form,
+)
 from sqlalchemy.orm import Session
 from pathlib import Path
+from uuid import uuid4
 
 from backend.app.services.transcription_service import transcribe_audio
 
@@ -12,7 +21,7 @@ from backend.app.services.ai_service import (
 )
 
 from backend.app.database.database import get_db
-from backend.app.models.models import Profile, Document
+from backend.app.models.models import Profile, Document, AudioRecording, AudioTranscript
 
 from backend.app.schemas.schemas import (
     ProfileCreate,
@@ -26,7 +35,6 @@ from backend.app.schemas.schemas import (
     TranscriptionRequest,
     TranscriptionResponse,
 )
-
 
 router = APIRouter(prefix="/api", tags=["Parrot.ai"])
 
@@ -216,6 +224,199 @@ def create_structured_document(request: StructuredDocumentRequest):
 
 
 # -------------------------
+# SAVE AUDIO RECORDING
+# -------------------------
+
+@router.post(
+    "/audio/recordings",
+    status_code=status.HTTP_201_CREATED,
+    tags=["Audio Recordings"],
+)
+async def save_audio_recording(
+    audio: UploadFile = File(...),
+    display_name: str = Form(...),
+    db: Session = Depends(get_db),
+):
+    supported_formats = {
+        ".mp3",
+        ".wav",
+        ".m4a",
+        ".ogg",
+        ".webm",
+        ".mp4",
+    }
+
+    original_name = Path(audio.filename or "").name
+    extension = Path(original_name).suffix.lower()
+
+    if extension not in supported_formats:
+        raise HTTPException(
+            status_code=400,
+            detail="Unsupported audio format.",
+        )
+
+    display_name = display_name.strip()
+
+    if not display_name or len(display_name) > 255:
+        raise HTTPException(
+            status_code=400,
+            detail="Recording name must contain 1–255 characters.",
+        )
+
+    unique_filename = f"{uuid4().hex}{extension}"
+    audio_path = AUDIO_DIRECTORY / unique_filename
+
+    try:
+        contents = await audio.read()
+
+        if not contents:
+            raise HTTPException(
+                status_code=400,
+                detail="The uploaded audio file is empty.",
+            )
+
+        audio_path.write_bytes(contents)
+
+        recording = AudioRecording(
+            filename=unique_filename,
+            display_name=display_name,
+        )
+
+        db.add(recording)
+        db.commit()
+        db.refresh(recording)
+
+        return {
+            "message": "Recording saved successfully.",
+            "filename": recording.filename,
+            "display_name": recording.display_name,
+        }
+
+    except HTTPException:
+        raise
+
+    except Exception:
+        db.rollback()
+
+        if audio_path.exists():
+            audio_path.unlink()
+
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to save audio recording.",
+        )
+
+    finally:
+        await audio.close()
+
+# -------------------------
+# RENAME AUDIO RECORDING
+# -------------------------
+
+@router.patch(
+    "/audio/recordings/{filename}",
+    tags=["Audio Recordings"],
+)
+def rename_audio_recording(
+    filename: str,
+    display_name: str = Form(...),
+    db: Session = Depends(get_db),
+):
+    audio_filename = Path(filename)
+
+    if (
+        audio_filename.name != filename
+        or audio_filename.suffix.lower()
+        not in {".mp3", ".wav", ".m4a", ".ogg", ".webm", ".mp4"}
+    ):
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid audio filename.",
+        )
+
+    audio_path = AUDIO_DIRECTORY / filename
+
+    if not audio_path.is_file():
+        raise HTTPException(
+            status_code=404,
+            detail="Audio recording not found.",
+        )
+
+    display_name = display_name.strip()
+
+    if not display_name or len(display_name) > 255:
+        raise HTTPException(
+            status_code=400,
+            detail="Recording name must contain 1–255 characters.",
+        )
+
+    recording = db.query(AudioRecording).filter(
+        AudioRecording.filename == filename
+    ).first()
+
+    if recording is None:
+        recording = AudioRecording(
+            filename=filename,
+            display_name=display_name,
+        )
+        db.add(recording)
+    else:
+        recording.display_name = display_name
+
+    db.commit()
+    db.refresh(recording)
+
+    return {
+        "message": "Recording renamed successfully.",
+        "filename": recording.filename,
+        "display_name": recording.display_name,
+    }
+
+# -------------------------
+# DELETE AUDIO RECORDING
+# -------------------------
+
+@router.delete(
+    "/audio/recordings/{filename}",
+    tags=["Audio Recordings"],
+)
+def delete_audio_recording(
+    filename: str,
+    db: Session = Depends(get_db),
+):
+    audio_filename = Path(filename)
+
+    if (
+        audio_filename.name != filename
+        or audio_filename.suffix.lower()
+        not in {".mp3", ".wav", ".m4a", ".ogg", ".webm", ".mp4"}
+    ):
+        raise HTTPException(status_code=400, detail="Invalid audio filename.")
+
+    audio_path = AUDIO_DIRECTORY / filename
+    recording = db.query(AudioRecording).filter(
+        AudioRecording.filename == filename
+    ).first()
+
+    if not audio_path.is_file():
+        raise HTTPException(status_code=404, detail="Audio recording not found.")
+
+    try:
+        audio_path.unlink()
+        if recording is not None:
+            db.query(AudioTranscript).filter(
+                AudioTranscript.recording_id == recording.id
+            ).delete(synchronize_session=False)
+
+            db.delete(recording)
+            db.commit()
+        return {"message": "Recording deleted successfully.", "filename": filename}
+    except Exception:
+        db.rollback()
+        raise HTTPException(status_code=500, detail="Unable to delete audio recording.")
+
+
+# -------------------------
 # AUDIO TRANSCRIPTION
 # -------------------------
 
@@ -223,14 +424,18 @@ def create_structured_document(request: StructuredDocumentRequest):
     "/audio/transcribe",
     response_model=TranscriptionResponse,
 )
-def transcribe_recording(request: TranscriptionRequest):
-
+def transcribe_recording(
+    request: TranscriptionRequest,
+    db: Session = Depends(get_db),
+):
     filename = request.filename
     audio_filename = Path(filename)
 
     if (
         audio_filename.name != filename
-        or audio_filename.suffix.lower() not in {".mp4", ".webm"}
+        or audio_filename.suffix.lower() not in {
+            ".mp3", ".wav", ".m4a", ".ogg", ".webm", ".mp4"
+        }
     ):
         raise HTTPException(
             status_code=400,
@@ -251,26 +456,73 @@ def transcribe_recording(request: TranscriptionRequest):
             language=request.language,
         )
 
+        recording = db.query(AudioRecording).filter(
+            AudioRecording.filename == filename
+        ).first()
+
+        if recording is None:
+            recording = AudioRecording(
+                filename=filename,
+                display_name=audio_path.stem,
+            )
+            db.add(recording)
+            db.flush()
+
+        transcript = db.query(AudioTranscript).filter(
+            AudioTranscript.recording_id == recording.id
+        ).first()
+
+        if transcript is None:
+            transcript = AudioTranscript(
+                recording_id=recording.id,
+                raw_text=result.get("raw_text") or result.get("text") or "",
+                corrected_text=result.get("corrected_text") or "",
+                translated_text=result.get("translated_text"),
+                source_language=result.get("language"),
+                language_probability=result.get("language_probability"),
+                duration=result.get("duration"),
+                segments=result.get("segments", []),
+                model=result.get("model"),
+                device=result.get("device"),
+            )
+            db.add(transcript)
+        else:
+            transcript.raw_text = result.get("raw_text") or result.get("text") or ""
+            transcript.corrected_text = result.get("corrected_text") or ""
+            transcript.translated_text = result.get("translated_text")
+            transcript.source_language = result.get("language")
+            transcript.language_probability = result.get("language_probability")
+            transcript.duration = result.get("duration")
+            transcript.segments = result.get("segments", [])
+            transcript.model = result.get("model")
+            transcript.device = result.get("device")
+
+        db.commit()
+
+        print(f"Transcript saved for recording: {recording.display_name}")
+
         return TranscriptionResponse(
             **result,
             processing="local",
         )
 
     except FileNotFoundError:
+        db.rollback()
         raise HTTPException(
             status_code=404,
             detail="Audio recording not found.",
         )
 
     except ValueError as exc:
+        db.rollback()
         raise HTTPException(
             status_code=400,
             detail=str(exc),
         )
 
     except Exception as exc:
+        db.rollback()
         print(f"Transcription error: {exc}")
-
         raise HTTPException(
             status_code=500,
             detail="Audio transcription failed. Check the backend terminal.",
@@ -285,8 +537,9 @@ def transcribe_recording(request: TranscriptionRequest):
     "/audio/recordings",
     tags=["Audio Recordings"],
 )
-def list_audio_recordings():
-
+def list_audio_recordings(
+    db: Session = Depends(get_db),
+):
     supported_formats = {
         ".mp3",
         ".wav",
@@ -304,11 +557,21 @@ def list_audio_recordings():
             audio_file.is_file()
             and audio_file.suffix.lower() in supported_formats
         ):
-
             file_info = audio_file.stat()
+
+            recording = db.query(AudioRecording).filter(
+                AudioRecording.filename == audio_file.name
+            ).first()
+
+            display_name = (
+                recording.display_name
+                if recording
+                else audio_file.stem
+            )
 
             recordings.append({
                 "filename": audio_file.name,
+                "display_name": display_name,
                 "format": audio_file.suffix.lower().replace(".", "").upper(),
                 "size_bytes": file_info.st_size,
                 "modified_at": file_info.st_mtime,

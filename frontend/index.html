@@ -49,11 +49,6 @@
                     <span>Meetings</span>
                 </button>
 
-                <button class="nav-item" data-page="upload">
-                    <span class="nav-icon">↑</span>
-                    <span>Upload recording</span>
-                </button>
-
                 <button class="nav-item" data-page="assistant">
                     <span class="nav-icon">✧</span>
                     <span>AI Assistant</span>
@@ -131,7 +126,7 @@
                         <h2>Your overview</h2>
                         <p>A little clarity at a glance.</p>
                     </div>
-                    <button class="primary-button" data-navigate="upload">
+                    <button class="primary-button" data-navigate="meetings">
                         <span>＋</span> New recording
                     </button>
                 </div>
@@ -198,7 +193,7 @@
                                 Upload your first meeting recording and
                                 turn conversations into clear insights.
                             </p>
-                            <button class="secondary-button" data-navigate="upload">
+                            <button class="secondary-button" data-navigate="meetings">
                                 Upload a recording
                             </button>
                         </div>
@@ -215,7 +210,7 @@
                             </div>
                         </div>
 
-                        <button class="quick-action" data-navigate="upload">
+                        <button class="quick-action" data-navigate="meetings">
                             <span class="quick-icon upload-icon">↑</span>
                             <span>
                                 <strong>Upload audio</strong>
@@ -256,103 +251,138 @@
             </section>
 
             <!-- Meetings page -->
-            <section class="page" id="meetingsPage">
-                <div class="page-heading">
-                    <p class="eyebrow">YOUR CONVERSATION LIBRARY</p>
-                    <h1>All meetings<span>.</span></h1>
-                    <p>Every important conversation, in one place.</p>
-                </div>
+<section class="page" id="meetingsPage">
 
-                <div class="panel">
-                    <div class="panel-heading">
-                        <div>
-                            <h2>Meeting history</h2>
-                            <p id="meetingCount">0 saved meetings</p>
-                        </div>
-                        <button class="primary-button" data-navigate="upload">＋ Upload</button>
-                    </div>
+    <div class="page-heading">
+        <p class="eyebrow">YOUR CONVERSATION WORKSPACE</p>
+        <h1>Meetings<span>.</span></h1>
+        <p>Record, upload, and manage your conversations in one place.</p>
+    </div>
 
-                    <div class="search-box">
-                        <span>⌕</span>
-                        <input type="search" id="meetingSearch" placeholder="Search meetings...">
-                    </div>
+    <!-- Recording and upload workspace -->
+    <div class="panel upload-panel">
 
-                    <div class="empty-state">
-                        <div class="empty-icon">▤</div>
-                        <h3>No meetings yet</h3>
-                        <p>Your uploaded recordings will appear here.</p>
-                        <button class="secondary-button" data-navigate="upload">
-                            Upload your first recording
-                        </button>
-                        <div class="meeting-list" id="allMeetings"></div>
-                    </div>
+        <div class="recorder-panel">
 
-                    <!-- Saved Audio Recordings -->
-                    <div class="panel recordings-panel">
-                        <div class="panel-heading">
-                            <div>
-                                <h2>Saved audio recordings</h2>
-                                <p id="recordingsCount">Loading recordings...</p>
-                            </div>
+            <div class="recorder-heading">
+                <div class="upload-icon-large">MIC</div>
+                <h2>Record from your computer</h2>
+                <p>Use your laptop's built-in or connected microphone.</p>
+            </div>
 
-                            <button class="secondary-button" id="refreshRecordingsButton">
-                                ↻ Refresh
-                            </button>
-                        </div>
+            <div class="recorder-name-field">
+                <label for="recordingName">Recording name</label>
+                <input type="text" id="recordingName" maxlength="255"
+                    placeholder="Enter a recording name" value="My recording">
+            </div>
 
-                        <div id="recordingsStatus" role="status" aria-live="polite"></div>
+            <div class="recording-timer" id="recordingTimer">00:00</div>
 
-                        <div id="recordingsEmpty" class="empty-state" hidden>
-                            <div class="empty-icon">♫</div>
-                            <h3>No audio recordings found</h3>
-                            <p>Record audio using your mobile recorder to see it here.</p>
-                        </div>
+            <div id="recordingStatus" class="recording-status"
+                role="status" aria-live="polite">
+                Ready to record.
+            </div>
 
-                        <div id="recordingsList" class="recordings-list"></div>
+            <div class="recorder-controls">
+                <button class="primary-button" id="startRecordingButton" type="button">
+                    Start recording
+                </button>
+                <button class="secondary-button" id="pauseRecordingButton"
+                    type="button" disabled>Pause</button>
+                <button class="secondary-button" id="resumeRecordingButton"
+                    type="button" disabled>Resume</button>
+                <button class="secondary-button" id="stopRecordingButton"
+                    type="button" disabled>Stop</button>
+            </div>
 
-                    </div>
-                </section>
+            <div class="recording-save-area" id="recordingSaveArea" hidden>
+                <p id="recordingPreviewInfo">Recording is ready to save.</p>
+                <button class="primary-button" id="saveRecordingButton"
+                    type="button">Save recording</button>
+                <button class="secondary-button" id="discardRecordingButton"
+                    type="button">Discard</button>
+            </div>
 
-            <!-- Upload page -->
-            <section class="page" id="uploadPage">
-                <div class="page-heading">
-                    <p class="eyebrow">TURN AUDIO INTO UNDERSTANDING</p>
-                    <h1>Upload a recording<span>.</span></h1>
-                    <p>Bring your conversations. We'll help make sense of them.</p>
-                </div>
+        </div>
 
-                <div class="panel upload-panel">
-                    <div class="upload-zone" id="uploadZone">
-                        <input type="file" id="audioInput" accept=".mp3,.wav,.m4a,.ogg,.webm,audio/*" hidden>
+        <div class="upload-divider">
+            <span>OR UPLOAD AN EXISTING FILE</span>
+        </div>
 
-                        <div class="upload-icon-large">↑</div>
-                        <h2>Drop your audio here</h2>
-                        <p>or choose a file from your device</p>
+        <div class="upload-zone" id="uploadZone">
 
-                        <button class="primary-button" id="chooseFileButton">
-                            Choose audio file
-                        </button>
+            <input type="file" id="audioInput"
+                accept=".mp3,.wav,.m4a,.ogg,.webm,.mp4,audio/*" hidden>
 
-                        <span class="file-support">MP3, WAV, M4A, OGG · Maximum size will depend on backend configuration</span>
-                    </div>
+            <div class="upload-icon-large">UPLOAD</div>
+            <h2>Drop your audio here</h2>
+            <p>or choose a file from your computer</p>
 
-                    <div class="selected-file" id="selectedFile" hidden>
-                        <div class="file-icon">♫</div>
-                        <div class="file-details">
-                            <strong id="fileName">audio.wav</strong>
-                            <span id="fileSize">0 MB</span>
-                        </div>
-                        <button id="removeFile" class="remove-file" aria-label="Remove file">×</button>
-                    </div>
+            <button class="primary-button" id="chooseFileButton" type="button">
+                Choose audio file
+            </button>
 
-                    <div class="upload-note">
-                        <span>♧</span>
-                        <p>Frontend preview only: transcription and secure storage will be connected when we build the backend.</p>
-                    </div>
-                </div>
-            </section>
+            <span class="file-support">
+                MP3, WAV, M4A, OGG, WEBM, MP4 - Maximum size 100 MB
+            </span>
 
+        </div>
 
+        <div class="selected-file" id="selectedFile" hidden>
+
+            <div class="file-icon">AUDIO</div>
+
+            <div class="file-details">
+                <strong id="fileName">audio.wav</strong>
+                <span id="fileSize">0 MB</span>
+            </div>
+
+            <div class="selected-file-actions">
+                <button class="primary-button" id="uploadSelectedFileButton"
+                    type="button">Upload audio</button>
+                <button id="removeFile" class="remove-file"
+                    type="button" aria-label="Remove file">X</button>
+            </div>
+            <p id="fileUploadStatus" role="status" aria-live="polite"></p>
+
+        </div>
+
+        <div class="upload-note">
+            <span>PRIVATE</span>
+            <p>
+                Recordings are saved to your local Parrot.ai storage
+                and processed using your local AI models.
+            </p>
+        </div>
+
+    </div>
+
+    <!-- Saved audio recordings -->
+    <div class="panel recordings-panel">
+
+        <div class="panel-heading">
+            <div>
+                <h2>Saved audio recordings</h2>
+                <p id="recordingsCount">Loading recordings...</p>
+            </div>
+
+            <button class="secondary-button" id="refreshRecordingsButton"
+                type="button">Refresh</button>
+        </div>
+
+        <div id="recordingsStatus" role="status" aria-live="polite"></div>
+
+        <div id="recordingsEmpty" class="empty-state" hidden>
+            <div class="empty-icon">AUDIO</div>
+            <h3>No audio recordings found</h3>
+            <p>Record using your computer microphone or upload an audio file.</p>
+        </div>
+
+        <div id="recordingsList" class="recordings-list"></div>
+
+    </div>
+
+    </section>
 <!-- AI Assistant page -->
 <section class="page" id="assistantPage">
 
@@ -407,7 +437,7 @@
     </button>
 
     <button class="secondary-button" id="downloadResultButton">
-        Download .txt
+        Download PDF
     </button>
 
     <button class="secondary-button" id="clearTextButton">
@@ -452,6 +482,9 @@
         </main>
     </div>
 
-    <script src="js/app.js"></script>
+    <script src="js/vendor/html2pdf.bundle.min.js"></script>
+<script src="js/vendor/jspdf.umd.min.js"></script>
+<script src="js/app.js"></script>
 </body>
 </html>
+

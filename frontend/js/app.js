@@ -1,6 +1,6 @@
 
 /* =========================================
-   PARROT.AI — FRONTEND APPLICATION
+   PARROT.AI â€” FRONTEND APPLICATION
 ========================================= */
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -25,6 +25,26 @@ document.addEventListener("DOMContentLoaded", () => {
     const fileName = document.getElementById("fileName");
     const fileSize = document.getElementById("fileSize");
     const removeFileButton = document.getElementById("removeFile");
+    const uploadSelectedFileButton = document.getElementById("uploadSelectedFileButton");
+    const fileUploadStatus = document.getElementById("fileUploadStatus");
+
+    // -------------------------------------
+    // COMPUTER MICROPHONE RECORDER
+    // -------------------------------------
+
+    const recordingNameInput = document.getElementById("recordingName");
+    const recordingTimer = document.getElementById("recordingTimer");
+    const recordingStatus = document.getElementById("recordingStatus");
+
+    const startRecordingButton = document.getElementById("startRecordingButton");
+    const pauseRecordingButton = document.getElementById("pauseRecordingButton");
+    const resumeRecordingButton = document.getElementById("resumeRecordingButton");
+    const stopRecordingButton = document.getElementById("stopRecordingButton");
+
+    const recordingSaveArea = document.getElementById("recordingSaveArea");
+    const recordingPreviewInfo = document.getElementById("recordingPreviewInfo");
+    const saveRecordingButton = document.getElementById("saveRecordingButton");
+    const discardRecordingButton = document.getElementById("discardRecordingButton");
 
     const dashboardEmpty = document.getElementById("dashboardEmpty");
     const recentMeetings = document.getElementById("recentMeetings");
@@ -70,6 +90,15 @@ document.addEventListener("DOMContentLoaded", () => {
     let selectedAudio = null;
     let meetings = [];
 
+    // Microphone recorder state
+    let mediaRecorder = null;
+    let mediaStream = null;
+    let recordingChunks = [];
+    let pendingRecordingBlob = null;
+    let recordingTimerInterval = null;
+    let recordingStartedAt = 0;
+    let elapsedBeforePause = 0;
+
     const MAX_FILE_SIZE = 100 * 1024 * 1024;
 
     const allowedExtensions = [
@@ -77,7 +106,8 @@ document.addEventListener("DOMContentLoaded", () => {
         "wav",
         "m4a",
         "ogg",
-        "webm"
+        "webm",
+        "mp4"
     ];
 
     // -------------------------------------
@@ -113,7 +143,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const pageNames = {
             dashboard: "Dashboard",
             meetings: "Meetings",
-            upload: "Upload recording",
+
             assistant: "AI Assistant"
         };
 
@@ -210,6 +240,353 @@ document.addEventListener("DOMContentLoaded", () => {
     // FILE SIZE FORMATTER
     // -------------------------------------
 
+    // =====================================
+    // COMPUTER MICROPHONE RECORDING LOGIC
+    // =====================================
+
+    function updateRecordingTimer() {
+        if (!recordingTimer) return;
+
+        const elapsed = elapsedBeforePause +
+            (mediaRecorder && mediaRecorder.state === "recording"
+                ? Date.now() - recordingStartedAt
+                : 0);
+
+        const totalSeconds = Math.floor(elapsed / 1000);
+        const minutes = Math.floor(totalSeconds / 60);
+        const seconds = totalSeconds % 60;
+
+        recordingTimer.textContent =
+            `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+    }
+
+    function startRecordingTimer() {
+        clearInterval(recordingTimerInterval);
+        updateRecordingTimer();
+        recordingTimerInterval = setInterval(updateRecordingTimer, 500);
+    }
+
+    function stopRecordingTimer() {
+        clearInterval(recordingTimerInterval);
+        recordingTimerInterval = null;
+        updateRecordingTimer();
+    }
+
+    function releaseMicrophone() {
+        if (mediaStream) {
+            mediaStream.getTracks().forEach(track => track.stop());
+            mediaStream = null;
+        }
+    }
+
+    function resetRecorderButtons() {
+        if (startRecordingButton) startRecordingButton.disabled = false;
+        if (pauseRecordingButton) pauseRecordingButton.disabled = true;
+        if (resumeRecordingButton) resumeRecordingButton.disabled = true;
+        if (stopRecordingButton) stopRecordingButton.disabled = true;
+    }
+
+    if (startRecordingButton) {
+        startRecordingButton.addEventListener("click", async () => {
+            try {
+                if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                    throw new Error("Microphone access requires HTTPS or localhost.");
+                }
+
+                const name = recordingNameInput
+                    ? recordingNameInput.value.trim()
+                    : "";
+
+                if (!name || name.length > 255) {
+                    throw new Error("Enter a recording name between 1 and 255 characters.");
+                }
+
+                if (typeof MediaRecorder === "undefined") {
+                    throw new Error("This browser does not support audio recording.");
+                }
+
+                startRecordingButton.disabled = true;
+
+                if (recordingStatus) {
+                    recordingStatus.textContent = "Requesting microphone permission...";
+                }
+
+                mediaStream = await navigator.mediaDevices.getUserMedia({
+                    audio: true
+                });
+
+                const preferredTypes = [
+                    "audio/webm;codecs=opus",
+                    "audio/webm",
+                    "audio/mp4"
+                ];
+
+                const selectedType = preferredTypes.find(type =>
+                    MediaRecorder.isTypeSupported(type)
+                );
+
+                mediaRecorder = selectedType
+                    ? new MediaRecorder(mediaStream, { mimeType: selectedType })
+                    : new MediaRecorder(mediaStream);
+
+                recordingChunks = [];
+                pendingRecordingBlob = null;
+                elapsedBeforePause = 0;
+
+                mediaRecorder.addEventListener("dataavailable", event => {
+                    if (event.data && event.data.size > 0) {
+                        recordingChunks.push(event.data);
+                    }
+                });
+
+                mediaRecorder.addEventListener("stop", () => {
+                    stopRecordingTimer();
+                    releaseMicrophone();
+
+                    const mimeType = mediaRecorder.mimeType || "audio/webm";
+
+                    pendingRecordingBlob = new Blob(recordingChunks, {
+                        type: mimeType
+                    });
+
+                    if (!pendingRecordingBlob.size) {
+                        if (recordingStatus) {
+                            recordingStatus.textContent = "No audio was captured. Please try again.";
+                        }
+
+                        if (recordingSaveArea) recordingSaveArea.hidden = true;
+                        resetRecorderButtons();
+                        return;
+                    }
+
+                    const duration = recordingTimer
+                        ? recordingTimer.textContent
+                        : "Unknown";
+
+                    const extension = mimeType.includes("mp4")
+                        ? "mp4"
+                        : mimeType.includes("ogg")
+                            ? "ogg"
+                            : mimeType.includes("wav")
+                                ? "wav"
+                                : "webm";
+
+                    pendingRecordingBlob.recordingFilename =
+                        `laptop-recording.${extension}`;
+
+                    if (recordingPreviewInfo) {
+                        recordingPreviewInfo.textContent =
+                            `Recording ready Â· ${duration} Â· ${formatFileSize(pendingRecordingBlob.size)}`;
+                    }
+
+                    if (recordingSaveArea) recordingSaveArea.hidden = false;
+
+                    if (recordingStatus) {
+                        recordingStatus.textContent = "Recording stopped. Ready to save.";
+                    }
+
+                    resetRecorderButtons();
+                });
+
+                mediaRecorder.addEventListener("error", event => {
+                    console.error("MediaRecorder error:", event.error);
+                    stopRecordingTimer();
+                    releaseMicrophone();
+                    resetRecorderButtons();
+
+                    if (recordingStatus) {
+                        recordingStatus.textContent = "Recording failed. Please try again.";
+                    }
+                });
+
+                mediaRecorder.start(1000);
+                recordingStartedAt = Date.now();
+                startRecordingTimer();
+
+                if (recordingStatus) {
+                    recordingStatus.textContent = "Recording from your computer microphone...";
+                }
+
+                if (recordingSaveArea) recordingSaveArea.hidden = true;
+
+                if (pauseRecordingButton) pauseRecordingButton.disabled = false;
+                if (resumeRecordingButton) resumeRecordingButton.disabled = true;
+                if (stopRecordingButton) stopRecordingButton.disabled = false;
+
+            } catch (error) {
+                console.error("Microphone recording error:", error);
+                releaseMicrophone();
+                resetRecorderButtons();
+
+                if (recordingStatus) {
+                    recordingStatus.textContent = error.message;
+                }
+
+                alert(error.message);
+            }
+        });
+    }
+
+    if (pauseRecordingButton) {
+        pauseRecordingButton.addEventListener("click", () => {
+            if (!mediaRecorder || mediaRecorder.state !== "recording") return;
+
+            elapsedBeforePause += Date.now() - recordingStartedAt;
+            mediaRecorder.pause();
+            stopRecordingTimer();
+
+            pauseRecordingButton.disabled = true;
+            if (resumeRecordingButton) resumeRecordingButton.disabled = false;
+
+            if (recordingStatus) {
+                recordingStatus.textContent = "Recording paused.";
+            }
+        });
+    }
+
+    if (resumeRecordingButton) {
+        resumeRecordingButton.addEventListener("click", () => {
+            if (!mediaRecorder || mediaRecorder.state !== "paused") return;
+
+            mediaRecorder.resume();
+            recordingStartedAt = Date.now();
+            startRecordingTimer();
+
+            resumeRecordingButton.disabled = true;
+            if (pauseRecordingButton) pauseRecordingButton.disabled = false;
+
+            if (recordingStatus) {
+                recordingStatus.textContent = "Recording resumed.";
+            }
+        });
+    }
+
+    if (stopRecordingButton) {
+        stopRecordingButton.addEventListener("click", () => {
+            if (!mediaRecorder ||
+                (mediaRecorder.state !== "recording" &&
+                 mediaRecorder.state !== "paused")) {
+                return;
+            }
+
+            if (recordingStatus) {
+                recordingStatus.textContent = "Finishing recording...";
+            }
+
+            stopRecordingButton.disabled = true;
+            mediaRecorder.stop();
+        });
+    }
+
+    if (discardRecordingButton) {
+        discardRecordingButton.addEventListener("click", () => {
+            pendingRecordingBlob = null;
+            recordingChunks = [];
+            elapsedBeforePause = 0;
+
+            if (recordingSaveArea) recordingSaveArea.hidden = true;
+            if (recordingTimer) recordingTimer.textContent = "00:00";
+
+            if (recordingStatus) {
+                recordingStatus.textContent = "Recording discarded. Ready to record.";
+            }
+
+            resetRecorderButtons();
+        });
+    }
+    // =====================================
+    // SAVE MICROPHONE RECORDING TO BACKEND
+    // =====================================
+
+    if (saveRecordingButton) {
+        saveRecordingButton.addEventListener("click", async () => {
+
+            if (!pendingRecordingBlob || !pendingRecordingBlob.size) {
+                alert("No completed recording is available to save.");
+                return;
+            }
+
+            const displayName = recordingNameInput
+                ? recordingNameInput.value.trim()
+                : "";
+
+            if (!displayName || displayName.length > 255) {
+                alert("Please enter a valid recording name.");
+                return;
+            }
+
+            if (pendingRecordingBlob.size > MAX_FILE_SIZE) {
+                alert("Recording exceeds the 100 MB limit.");
+                return;
+            }
+
+            const formData = new FormData();
+
+            formData.append(
+                "audio",
+                pendingRecordingBlob,
+                pendingRecordingBlob.recordingFilename || "laptop-recording.webm"
+            );
+
+            formData.append("display_name", displayName);
+
+            saveRecordingButton.disabled = true;
+
+            if (recordingStatus) {
+                recordingStatus.textContent = "Saving recording to local storage...";
+            }
+
+            try {
+                const response = await fetch(
+                    `${API_BASE_URL}/api/audio/recordings`,
+                    {
+                        method: "POST",
+                        body: formData
+                    }
+                );
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(
+                        data.detail || "Unable to save recording."
+                    );
+                }
+
+                pendingRecordingBlob = null;
+                recordingChunks = [];
+                elapsedBeforePause = 0;
+
+                if (recordingSaveArea) {
+                    recordingSaveArea.hidden = true;
+                }
+
+                if (recordingTimer) {
+                    recordingTimer.textContent = "00:00";
+                }
+
+                if (recordingStatus) {
+                    recordingStatus.textContent =
+                        "Recording saved successfully to Parrot.ai.";
+                }
+
+                await loadSavedRecordings();
+
+            } catch (error) {
+                console.error("Save recording error:", error);
+
+                if (recordingStatus) {
+                    recordingStatus.textContent =
+                        `Unable to save recording: ${error.message}`;
+                }
+
+                alert(error.message);
+
+            } finally {
+                saveRecordingButton.disabled = false;
+            }
+        });
+    }
     function formatFileSize(bytes) {
 
         if (bytes < 1024) {
@@ -271,6 +648,13 @@ document.addEventListener("DOMContentLoaded", () => {
         if (!validateAudioFile(file)) return;
 
         selectedAudio = file;
+        if (uploadSelectedFileButton) {
+            uploadSelectedFileButton.disabled = false;
+        }
+
+        if (fileUploadStatus) {
+            fileUploadStatus.textContent = "";
+        }
 
         if (fileName) fileName.textContent = file.name;
         if (fileSize) fileSize.textContent = formatFileSize(file.size);
@@ -311,6 +695,13 @@ document.addEventListener("DOMContentLoaded", () => {
         removeFileButton.addEventListener("click", () => {
 
             selectedAudio = null;
+            if (uploadSelectedFileButton) {
+                uploadSelectedFileButton.disabled = true;
+            }
+
+            if (fileUploadStatus) {
+                fileUploadStatus.textContent = "";
+            }
 
             if (audioInput) audioInput.value = "";
             if (selectedFile) selectedFile.hidden = true;
@@ -319,6 +710,94 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     // -------------------------------------
+    // -------------------------------------
+    // UPLOAD SELECTED AUDIO TO LOCAL STORAGE
+    // -------------------------------------
+
+    if (uploadSelectedFileButton) {
+
+        uploadSelectedFileButton.disabled = true;
+
+        uploadSelectedFileButton.addEventListener("click", async () => {
+
+            if (!selectedAudio) {
+                if (fileUploadStatus) {
+                    fileUploadStatus.textContent = "Please choose an audio file first.";
+                }
+                return;
+            }
+
+            if (!validateAudioFile(selectedAudio)) return;
+
+            const displayName = recordingNameInput
+                ? recordingNameInput.value.trim()
+                : "";
+
+            if (!displayName || displayName.length > 255) {
+                if (fileUploadStatus) {
+                    fileUploadStatus.textContent =
+                        "Recording name must contain 1–255 characters.";
+                }
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append("audio", selectedAudio, selectedAudio.name);
+            formData.append("display_name", displayName);
+
+            uploadSelectedFileButton.disabled = true;
+
+            if (fileUploadStatus) {
+                fileUploadStatus.textContent = "Uploading audio to Parrot.ai...";
+            }
+
+            try {
+
+                const response = await fetch(
+                    `${API_BASE_URL}/api/audio/recordings`,
+                    {
+                        method: "POST",
+                        body: formData
+                    }
+                );
+
+                const data = await response.json().catch(() => ({}));
+
+                if (!response.ok) {
+                    throw new Error(
+                        data.detail || "Unable to upload audio."
+                    );
+                }
+
+                selectedAudio = null;
+
+                if (audioInput) {
+                    audioInput.value = "";
+                }
+
+                if (fileUploadStatus) {
+                    fileUploadStatus.textContent =
+                        "Audio uploaded and saved successfully.";
+                }
+
+                await loadSavedRecordings();
+
+            } catch (error) {
+
+                console.error("Audio upload error:", error);
+
+                if (fileUploadStatus) {
+                    fileUploadStatus.textContent =
+                        `Upload failed: ${error.message}`;
+                }
+
+                uploadSelectedFileButton.disabled = false;
+
+            }
+
+        });
+
+    }
     // DRAG AND DROP
     // -------------------------------------
 
@@ -364,7 +843,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
         const icon = document.createElement("div");
         icon.className = "meeting-item-icon";
-        icon.textContent = "♫";
+        icon.textContent = "â™«";
 
         const details = document.createElement("div");
         details.className = "meeting-item-details";
@@ -777,56 +1256,156 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     // -------------------------------------
-    // DOWNLOAD AI RESULT AS TXT
-    // -------------------------------------
+    // DOWNLOAD AI RESULT AS PDF
+if (downloadResultButton) {
+    downloadResultButton.addEventListener("click", () => {
+        const jsPDF = window.jspdf?.jsPDF;
 
-    if (downloadResultButton) {
+        if (!jsPDF) {
+            if (aiStatus) aiStatus.textContent = "PDF library is not loaded. Please refresh the page.";
+            return;
+        }
 
-        downloadResultButton.addEventListener("click", () => {
+        const documentTitle = resultTitle?.textContent.trim() || "Parrot.ai Documentation";
+        const summaryText = resultSummary?.textContent.trim() || "";
 
-            const resultText = aiResults?.innerText.trim();
+        const keyPoints = resultKeyPoints
+            ? Array.from(resultKeyPoints.children)
+                .map(item => item.textContent.trim())
+                .filter(Boolean)
+            : [];
 
-            if (!resultText) {
-                if (aiStatus) {
-                    aiStatus.textContent = "There is no result to download.";
+        const importantInformation = resultImportantInfo
+            ? Array.from(resultImportantInfo.children)
+                .map(item => item.textContent.trim())
+                .filter(Boolean)
+            : [];
+
+        if (!summaryText && !keyPoints.length && !importantInformation.length) {
+            if (aiStatus) aiStatus.textContent = "There is no documentation to export.";
+            return;
+        }
+
+        const safeFileName = documentTitle
+            .replace(/[<>:"/\\|?*]/g, "")
+            .replace(/\s+/g, "_")
+            .substring(0, 100) || "Parrot_Documentation";
+
+        downloadResultButton.disabled = true;
+
+        if (aiStatus) aiStatus.textContent = "Generating your PDF...";
+
+        try {
+            const doc = new jsPDF({
+                orientation: "portrait",
+                unit: "mm",
+                format: "a4"
+            });
+
+            const pageWidth = doc.internal.pageSize.getWidth();
+            const pageHeight = doc.internal.pageSize.getHeight();
+            const margin = 20;
+            const contentWidth = pageWidth - margin * 2;
+            let y = 25;
+
+            const checkPageSpace = (height) => {
+                if (y + height > pageHeight - margin) {
+                    doc.addPage();
+                    y = 25;
                 }
-                return;
-            }
+            };
 
-            const blob = new Blob(
-                [resultText],
-                { type: "text/plain;charset=utf-8" }
-            );
+            const addParagraph = (text, fontSize = 11) => {
+                if (!text) return;
 
-            const downloadURL = URL.createObjectURL(blob);
+                doc.setFont("helvetica", "normal");
+                doc.setFontSize(fontSize);
 
-            const link = document.createElement("a");
+                const lines = doc.splitTextToSize(text, contentWidth);
+                const lineHeight = fontSize * 0.48;
 
-            const documentTitle =
-                resultTitle?.textContent.trim() || "Parrot_AI_Result";
+                checkPageSpace(lines.length * lineHeight + 4);
 
-            const safeFileName = documentTitle
-                .replace(/[<>:"/\\|?*]/g, "")
-                .replace(/\s+/g, "_");
+                doc.text(lines, margin, y);
+                y += lines.length * lineHeight + 7;
+            };
 
-            link.href = downloadURL;
-            link.download = `${safeFileName}.txt`;
+            const addSectionHeading = (heading) => {
+                checkPageSpace(18);
 
-            document.body.appendChild(link);
-            link.click();
-            link.remove();
+                y += 4;
+                doc.setFont("helvetica", "bold");
+                doc.setFontSize(15);
+                doc.setTextColor(24, 43, 58);
+                doc.text(heading, margin, y);
 
-            URL.revokeObjectURL(downloadURL);
+                y += 9;
+            };
+
+            const addBulletList = (items) => {
+                doc.setFont("helvetica", "normal");
+                doc.setFontSize(11);
+                doc.setTextColor(38, 52, 66);
+
+                items.forEach(item => {
+                    const lines = doc.splitTextToSize(item, contentWidth - 7);
+                    const lineHeight = 5.5;
+                    const requiredHeight = lines.length * lineHeight + 4;
+
+                    checkPageSpace(requiredHeight);
+
+                    doc.text("\u2022", margin + 1, y);
+                    doc.text(lines, margin + 7, y);
+
+                    y += requiredHeight;
+                });
+            };
+
+            // Document title
+            doc.setFont("helvetica", "bold");
+            doc.setFontSize(21);
+            doc.setTextColor(24, 43, 58);
+
+            const titleLines = doc.splitTextToSize(documentTitle, contentWidth);
+            doc.text(titleLines, margin, y);
+
+            y += titleLines.length * 9 + 5;
+
+            // Teal divider
+            doc.setDrawColor(49, 155, 135);
+            doc.setLineWidth(1);
+            doc.line(margin, y, pageWidth - margin, y);
+
+            y += 12;
+
+            // Summary
+            addParagraph(summaryText);
+
+            // Key points
+            addSectionHeading("Key points");
+            addBulletList(keyPoints);
+
+            // Important information
+            addSectionHeading("Important information");
+            addBulletList(importantInformation);
+
+            doc.save(`${safeFileName}.pdf`);
+
+            if (aiStatus) aiStatus.textContent = "Your PDF has been downloaded successfully.";
+
+        } catch (error) {
+            console.error("PDF generation error:", error);
 
             if (aiStatus) {
-                aiStatus.textContent =
-                    "Your AI result has been downloaded successfully.";
+                aiStatus.textContent = "PDF generation failed. Please try again.";
             }
-        });
-    }
+        } finally {
+            downloadResultButton.disabled = false;
+        }
+    });
+}
 
-    // -------------------------------------
-    // CLEAR AI TEXT AND RESULTS
+// CLEAR AI TEXT AND RESULTS
     // -------------------------------------
 
     if (clearTextButton) {
@@ -1061,8 +1640,99 @@ document.addEventListener("DOMContentLoaded", () => {
 
             const title = document.createElement("strong");
             title.className = "recording-filename";
-            title.textContent = recording.filename;
+            title.textContent =
+                recording.display_name || recording.filename;
 
+            // RENAME SAVED RECORDING
+            const renameButton = document.createElement("button");
+            renameButton.className = "secondary-button";
+            renameButton.textContent = "Rename";
+
+            renameButton.addEventListener("click", async () => {
+                const currentName =
+                    recording.display_name || recording.filename;
+
+                const requestedName = window.prompt(
+                    "Enter a new name for this recording:",
+                    currentName
+                );
+
+                if (requestedName === null) return;
+
+                const newName = requestedName.trim();
+
+                if (!newName || newName.length > 255) {
+                    alert("Please enter a valid name (1â€“255 characters).");
+                    return;
+                }
+
+                if (newName === currentName) return;
+
+                const formData = new FormData();
+                formData.append("display_name", newName);
+
+                renameButton.disabled = true;
+                renameButton.textContent = "Renaming...";
+
+                try {
+                    const response = await fetch(
+                        `${API_BASE_URL}/api/audio/recordings/${encodeURIComponent(recording.filename)}`,
+                        {
+                            method: "PATCH",
+                            body: formData
+                        }
+                    );
+
+                    const data = await response.json().catch(() => ({}));
+
+                    if (!response.ok) {
+                        throw new Error(
+                            data.detail || "Unable to rename recording."
+                        );
+                    }
+
+                    recording.display_name = newName;
+                    title.textContent = newName;
+
+                    if (recordingsStatus) {
+                        recordingsStatus.textContent =
+                            "Recording renamed successfully.";
+                    }
+
+                } catch (error) {
+                    console.error("Rename recording error:", error);
+                    alert(error.message);
+
+                } finally {
+                    renameButton.disabled = false;
+                    renameButton.textContent = "Rename";
+                }
+            });
+
+            // DELETE SAVED RECORDING
+            const deleteButton = document.createElement("button");
+            deleteButton.className = "secondary-button";
+            deleteButton.textContent = "Delete";
+
+            deleteButton.addEventListener("click", async () => {
+                const recordingName = recording.display_name || recording.filename;
+                if (!window.confirm(`Permanently delete "${recordingName}"? This cannot be undone.`)) return;
+                deleteButton.disabled = true;
+                deleteButton.textContent = "Deleting...";
+                try {
+                    const response = await fetch(`${API_BASE_URL}/api/audio/recordings/${encodeURIComponent(recording.filename)}`, { method: "DELETE" });
+                    const data = await response.json().catch(() => ({}));
+                    if (!response.ok) throw new Error(data.detail || "Unable to delete recording.");
+                    savedRecordings = savedRecordings.filter(item => item.filename !== recording.filename);
+                    renderSavedRecordings();
+                    if (recordingsStatus) recordingsStatus.textContent = "Recording deleted successfully.";
+                } catch (error) {
+                    console.error("Delete recording error:", error);
+                    alert(error.message);
+                    deleteButton.disabled = false;
+                    deleteButton.textContent = "Delete";
+                }
+            });
             const metadata = document.createElement("div");
             metadata.className = "recording-metadata";
 
@@ -1145,8 +1815,13 @@ document.addEventListener("DOMContentLoaded", () => {
                 }
             });
 
+            const recordingActions = document.createElement("div");
+            recordingActions.className = "recording-actions";
+            recordingActions.append(renameButton, deleteButton);
+
             card.append(
                 details,
+                recordingActions,
                 transcribeButton,
                 transcriptArea
             );
@@ -1238,3 +1913,6 @@ document.addEventListener("DOMContentLoaded", () => {
     );
 
 });
+
+
+

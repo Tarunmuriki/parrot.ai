@@ -5,6 +5,7 @@ from sqlalchemy import (
     Column,
     DateTime,
     ForeignKey,
+    Float,
     Integer,
     JSON,
     String,
@@ -89,4 +90,77 @@ class Document(Base):
     profile = relationship(
         "Profile",
         back_populates="documents",
+    )
+
+
+class AudioRecording(Base):
+    __tablename__ = "audio_recordings"
+
+    id = Column(Integer, primary_key=True, index=True)
+
+    # Actual audio filename stored on disk.
+    filename = Column(
+        String(255),
+        unique=True,
+        nullable=False,
+        index=True,
+    )
+
+    # Name displayed to the user; can be changed.
+    display_name = Column(
+        String(255),
+        nullable=False,
+    )
+
+    created_at = Column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )
+
+    updated_at = Column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        onupdate=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )
+
+
+class AudioTranscript(Base):
+    __tablename__ = "audio_transcripts"
+
+    id = Column(Integer, primary_key=True, index=True)
+
+    recording_id = Column(
+        Integer,
+        ForeignKey("audio_recordings.id"),
+        unique=True,
+        nullable=False,
+        index=True,
+    )
+
+    raw_text = Column(Text, nullable=False)
+    corrected_text = Column(Text, nullable=False)
+    translated_text = Column(Text, nullable=True)
+
+    source_language = Column(String(30), nullable=True)
+    language_probability = Column(Float, nullable=True)
+    duration = Column(Float, nullable=True)
+
+    segments = Column(JSON, nullable=True)
+
+    model = Column(String(100), nullable=True)
+    device = Column(String(50), nullable=True)
+
+    created_at = Column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )
+
+    updated_at = Column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        onupdate=lambda: datetime.now(timezone.utc),
+        nullable=False,
     )

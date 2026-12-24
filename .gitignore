@@ -31,3 +31,19 @@ storage/audio/*
 Thumbs.db
 
 certs/
+
+# Local AI models
+/models/
+
+# Local backups
+*_backup.*
+*_before_*.*
+*_before_*/
+frontend_backup_*/
+
+# Local development reports
+installed_packages.txt
+requirements_backup.txt
+
+# Timestamped backup files
+*_backup_*
