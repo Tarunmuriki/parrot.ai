@@ -10,6 +10,7 @@ from fastapi import (
 )
 from sqlalchemy.orm import Session
 from pathlib import Path
+from datetime import datetime, timezone, timedelta
 from uuid import uuid4
 
 from backend.app.services.transcription_service import transcribe_audio
@@ -585,4 +586,131 @@ def list_audio_recordings(
     return {
         "total": len(recordings),
         "recordings": recordings,
+    }
+
+
+# DASHBOARD ANALYTICS
+@router.get("/analytics/dashboard")
+def get_dashboard_analytics(db: Session = Depends(get_db)):
+    supported_formats = {
+        ".mp3", ".wav", ".m4a", ".ogg", ".webm", ".mp4"
+    }
+
+    recordings_by_filename = {
+        item.filename: item
+        for item in db.query(AudioRecording).all()
+    }
+
+    transcripts_by_recording = {
+        item.recording_id: item
+        for item in db.query(AudioTranscript).all()
+    }
+
+    local_timezone = datetime.now().astimezone().tzinfo
+    today = datetime.now(local_timezone).date()
+    first_day = today - timedelta(days=6)
+
+    daily_counts = {
+        (first_day + timedelta(days=i)).isoformat(): 0
+        for i in range(7)
+    }
+
+    language_counts = {}
+    time_counts = {
+        "Morning": 0,
+        "Afternoon": 0,
+        "Evening": 0,
+        "Night": 0,
+    }
+
+    recent_recordings = []
+    total_recordings = 0
+    transcribed_recordings = 0
+    total_duration_seconds = 0.0
+
+    for audio_file in AUDIO_DIRECTORY.iterdir():
+        if not audio_file.is_file() or audio_file.suffix.lower() not in supported_formats:
+            continue
+
+        total_recordings += 1
+        file_info = audio_file.stat()
+        recording = recordings_by_filename.get(audio_file.name)
+
+        if recording and recording.created_at:
+            created_at = recording.created_at
+            if created_at.tzinfo is None:
+                created_at = created_at.replace(tzinfo=timezone.utc)
+        else:
+            created_at = datetime.fromtimestamp(file_info.st_mtime, timezone.utc)
+
+        local_created_at = created_at.astimezone(local_timezone)
+        recording_date = local_created_at.date().isoformat()
+        hour = local_created_at.hour
+
+        if recording_date in daily_counts:
+            daily_counts[recording_date] += 1
+
+        if 5 <= hour <= 11:
+            time_counts["Morning"] += 1
+        elif 12 <= hour <= 16:
+            time_counts["Afternoon"] += 1
+        elif 17 <= hour <= 20:
+            time_counts["Evening"] += 1
+        else:
+            time_counts["Night"] += 1
+
+        transcript = (
+            transcripts_by_recording.get(recording.id)
+            if recording else None
+        )
+
+        language = None
+        duration = 0.0
+
+        if transcript:
+            transcribed_recordings += 1
+            language = transcript.source_language
+            duration = float(transcript.duration or 0)
+            total_duration_seconds += duration
+
+            if language and language.lower() not in {"unknown", "none", "und"}:
+                language_counts[language] = language_counts.get(language, 0) + 1
+
+        recent_recordings.append({
+            "filename": audio_file.name,
+            "display_name": recording.display_name if recording else audio_file.stem,
+            "created_at": local_created_at.isoformat(),
+            "transcribed": transcript is not None,
+            "language": language,
+            "duration_seconds": duration,
+        })
+
+    recent_recordings.sort(
+        key=lambda item: item["created_at"],
+        reverse=True,
+    )
+
+    return {
+        "total_recordings": total_recordings,
+        "transcribed_recordings": transcribed_recordings,
+        "total_duration_seconds": round(total_duration_seconds, 2),
+        "total_duration_minutes": round(total_duration_seconds / 60, 2),
+        "distinct_languages": len(language_counts),
+        "language_distribution": [
+            {"language": language, "count": count}
+            for language, count in sorted(
+                language_counts.items(),
+                key=lambda item: item[1],
+                reverse=True,
+            )
+        ],
+        "daily_activity": [
+            {"date": date, "count": count}
+            for date, count in daily_counts.items()
+        ],
+        "usage_by_time": [
+            {"period": period, "count": count}
+            for period, count in time_counts.items()
+        ],
+        "recent_recordings": recent_recordings[:5],
     }

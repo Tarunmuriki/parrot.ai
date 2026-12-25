@@ -1,4 +1,4 @@
-
+﻿
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -148,7 +148,7 @@
                             <span>Audio processed</span>
                             <span class="stat-icon">◷</span>
                         </div>
-                        <h3>0 <small>min</small></h3>
+                        <h3 id="totalAudioMinutes">0 <small>min</small></h3>
                         <p>Total listening time</p>
                     </div>
 
@@ -157,7 +157,7 @@
                             <span>Transcriptions</span>
                             <span class="stat-icon">≡</span>
                         </div>
-                        <h3>0</h3>
+                        <h3 id="totalTranscriptions">0</h3>
                         <p>Ready-to-read transcripts</p>
                     </div>
 
@@ -166,12 +166,59 @@
                             <span>Languages</span>
                             <span class="stat-icon">文</span>
                         </div>
-                        <h3>2</h3>
-                        <p>English and Telugu planned</p>
+                        <h3 id="totalLanguages">0</h3>
+                        <p>Detected languages</p>
                     </div>
 
                 </div>
 
+                <!-- Dashboard analytics -->
+                <div class="analytics-grid">
+
+                    <section class="panel analytics-panel">
+                        <div class="panel-heading">
+                            <div>
+                                <h2>Daily activity</h2>
+                                <p>Recordings created over the last 7 days.</p>
+                            </div>
+                        </div>
+                        <div id="dailyActivityChart" class="analytics-chart"></div>
+                    </section>
+
+                    <section class="panel analytics-panel">
+                        <div class="panel-heading">
+                            <div>
+                                <h2>Usage by time</h2>
+                                <p>When your recordings are created.</p>
+                            </div>
+                        </div>
+                        <div id="usageTimeChart" class="analytics-chart"></div>
+                    </section>
+
+                    <section class="panel analytics-panel">
+                        <div class="panel-heading">
+                            <div>
+                                <h2>Language distribution</h2>
+                                <p>Languages detected in your transcripts.</p>
+                            </div>
+                        </div>
+                        <div id="languageDistribution" class="analytics-chart"></div>
+                    </section>
+
+                    <section class="panel analytics-panel recent-recordings-panel">
+                        <div class="panel-heading">
+                            <div>
+                                <h2>Recent recordings</h2>
+                                <p>Your latest saved audio recordings.</p>
+                            </div>
+                            <button class="text-button" data-navigate="meetings">
+                                View all
+                            </button>
+                        </div>
+                        <div id="analyticsRecentRecordings" class="analytics-recent-list"></div>
+                    </section>
+
+                </div>
                 <!-- Recent meetings -->
                 <div class="content-grid">
 

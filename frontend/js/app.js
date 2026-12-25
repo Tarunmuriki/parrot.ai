@@ -1,4 +1,4 @@
-
+﻿
 /* =========================================
    PARROT.AI â€” FRONTEND APPLICATION
 ========================================= */
@@ -52,6 +52,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const meetingCount = document.getElementById("meetingCount");
     const totalMeetings = document.getElementById("totalMeetings");
+    const totalAudioMinutes = document.getElementById("totalAudioMinutes");
+    const totalTranscriptions = document.getElementById("totalTranscriptions");
+    const totalLanguages = document.getElementById("totalLanguages");
     const meetingSearch = document.getElementById("meetingSearch");
 
     // -------------------------------------
@@ -59,8 +62,213 @@ document.addEventListener("DOMContentLoaded", () => {
     // -------------------------------------
 
     const API_BASE_URL =
-        `${window.location.protocol}//${window.location.hostname}:8000`;
+        `https://${window.location.hostname}:8000`;
 
+    // -------------------------------------
+    // DASHBOARD ANALYTICS
+    // -------------------------------------
+
+    const dailyActivityChart = document.getElementById("dailyActivityChart");
+    const usageTimeChart = document.getElementById("usageTimeChart");
+    const languageDistribution = document.getElementById("languageDistribution");
+    const analyticsRecentRecordings = document.getElementById("analyticsRecentRecordings");
+
+    function renderAnalyticsBars(container, items, labelKey) {
+        if (!container) return;
+
+        container.replaceChildren();
+
+        if (!items || items.length === 0) {
+            const empty = document.createElement("div");
+            empty.className = "analytics-empty";
+            empty.textContent = "No analytics data available yet.";
+            container.appendChild(empty);
+            return;
+        }
+
+        const maxCount = Math.max(1, ...items.map(item => Number(item.count) || 0));
+
+        items.forEach(item => {
+            const count = Number(item.count) || 0;
+
+            let label = String(item[labelKey] || "");
+
+            if (labelKey === "date" && /^\d{4}-\d{2}-\d{2}$/.test(label)) {
+                const parts = label.split("-");
+                label = new Date(
+                    Number(parts[0]),
+                    Number(parts[1]) - 1,
+                    Number(parts[2])
+                ).toLocaleDateString("en-IN", {
+                    day: "numeric",
+                    month: "short"
+                });
+            }
+
+            if (labelKey === "language") {
+                const languageNames = {
+                    en: "English",
+                    te: "Telugu",
+                    hi: "Hindi",
+                    ta: "Tamil",
+                    kn: "Kannada",
+                    ml: "Malayalam",
+                    fr: "French",
+                    de: "German",
+                    es: "Spanish"
+                };
+
+                label = languageNames[label.toLowerCase()] || label.toUpperCase();
+            }
+
+            const row = document.createElement("div");
+            row.className = "analytics-bar-row";
+
+            const meta = document.createElement("div");
+            meta.className = "analytics-bar-meta";
+
+            const labelElement = document.createElement("span");
+            labelElement.textContent = label;
+
+            const countElement = document.createElement("span");
+            countElement.textContent = String(count);
+
+            meta.appendChild(labelElement);
+            meta.appendChild(countElement);
+
+            const track = document.createElement("div");
+            track.className = "analytics-bar-track";
+
+            const fill = document.createElement("div");
+            fill.className = "analytics-bar-fill";
+            fill.style.width = `${Math.max(0, Math.min(100, count / maxCount * 100))}%`;
+
+            track.appendChild(fill);
+            row.appendChild(meta);
+            row.appendChild(track);
+            container.appendChild(row);
+        });
+    }
+
+    function renderAnalyticsRecentRecordings(recordings) {
+        if (!analyticsRecentRecordings) return;
+
+        analyticsRecentRecordings.replaceChildren();
+
+        if (!recordings || recordings.length === 0) {
+            const empty = document.createElement("div");
+            empty.className = "analytics-empty";
+            empty.textContent = "No recordings saved yet.";
+            analyticsRecentRecordings.appendChild(empty);
+            return;
+        }
+
+        recordings.slice(0, 5).forEach(recording => {
+            const item = document.createElement("div");
+            item.className = "analytics-recording-item";
+
+            const main = document.createElement("div");
+            main.className = "analytics-recording-main";
+
+            const name = document.createElement("div");
+            name.className = "analytics-recording-name";
+            name.textContent = recording.display_name || recording.filename || "Untitled recording";
+
+            const meta = document.createElement("div");
+            meta.className = "analytics-recording-meta";
+
+            const details = [];
+
+            if (recording.created_at) {
+                const date = new Date(recording.created_at);
+
+                if (!Number.isNaN(date.getTime())) {
+                    details.push(date.toLocaleString("en-IN", {
+                        day: "numeric",
+                        month: "short",
+                        hour: "2-digit",
+                        minute: "2-digit"
+                    }));
+                }
+            }
+
+            const seconds = Number(recording.duration_seconds);
+
+            if (Number.isFinite(seconds) && seconds > 0) {
+                const minutes = Math.floor(seconds / 60);
+                const remainingSeconds = Math.floor(seconds % 60);
+                details.push(`${minutes}:${String(remainingSeconds).padStart(2, "0")}`);
+            }
+
+            if (recording.language) {
+                details.push(String(recording.language).toUpperCase());
+            }
+
+            meta.textContent = details.join(" · ");
+
+            const status = document.createElement("div");
+            status.className = "analytics-recording-status";
+            status.textContent = recording.transcribed ? "Transcribed" : "Not transcribed";
+
+            main.appendChild(name);
+            main.appendChild(meta);
+            item.appendChild(main);
+            item.appendChild(status);
+
+            analyticsRecentRecordings.appendChild(item);
+        });
+    }
+
+    async function loadDashboardAnalytics() {
+        try {
+            const response = await fetch(`${API_BASE_URL}/api/analytics/dashboard`);
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.detail || "Unable to load dashboard analytics.");
+            }
+
+            if (totalMeetings) {
+                totalMeetings.textContent = Number(data.total_recordings || 0);
+            }
+
+            if (totalAudioMinutes) {
+                const minutes = Number(data.total_duration_minutes || 0);
+                totalAudioMinutes.innerHTML = `${minutes.toFixed(1)} <small>min</small>`;
+            }
+
+            if (totalTranscriptions) {
+                totalTranscriptions.textContent = Number(data.transcribed_recordings || 0);
+            }
+
+            if (totalLanguages) {
+                totalLanguages.textContent = Number(data.distinct_languages || 0);
+            }
+
+            renderAnalyticsBars(
+                dailyActivityChart,
+                data.daily_activity || [],
+                "date"
+            );
+
+            renderAnalyticsBars(
+                usageTimeChart,
+                data.usage_by_time || [],
+                "period"
+            );
+
+            renderAnalyticsBars(
+                languageDistribution,
+                data.language_distribution || [],
+                "language"
+            );
+
+            renderAnalyticsRecentRecordings(data.recent_recordings || []);
+
+        } catch (error) {
+            console.error("Dashboard analytics error:", error);
+        }
+    }
     const aiSourceText = document.getElementById("aiSourceText");
     const summarizeButton = document.getElementById("summarizeButton");
     const structuredButton = document.getElementById("structuredButton");
@@ -877,10 +1085,6 @@ document.addEventListener("DOMContentLoaded", () => {
         if (recentMeetings) recentMeetings.innerHTML = "";
         if (allMeetings) allMeetings.innerHTML = "";
 
-        if (totalMeetings) {
-            totalMeetings.textContent = meetings.length;
-        }
-
         if (meetingCount) {
 
             meetingCount.textContent =
@@ -1693,6 +1897,7 @@ if (downloadResultButton) {
 
                     recording.display_name = newName;
                     title.textContent = newName;
+                    await loadDashboardAnalytics();
 
                     if (recordingsStatus) {
                         recordingsStatus.textContent =
@@ -1725,6 +1930,7 @@ if (downloadResultButton) {
                     if (!response.ok) throw new Error(data.detail || "Unable to delete recording.");
                     savedRecordings = savedRecordings.filter(item => item.filename !== recording.filename);
                     renderSavedRecordings();
+                    await loadDashboardAnalytics();
                     if (recordingsStatus) recordingsStatus.textContent = "Recording deleted successfully.";
                 } catch (error) {
                     console.error("Delete recording error:", error);
@@ -1799,6 +2005,7 @@ if (downloadResultButton) {
                     );
 
                     transcribeButton.textContent = "Transcribed";
+                    await loadDashboardAnalytics();
 
                 } catch (error) {
 
@@ -1865,6 +2072,7 @@ if (downloadResultButton) {
                 : [];
 
             renderSavedRecordings();
+            await loadDashboardAnalytics();
 
             if (recordingsStatus) {
                 recordingsStatus.textContent =
@@ -1905,6 +2113,13 @@ if (downloadResultButton) {
     renderMeetings();
 
     loadSavedRecordings();
+    loadDashboardAnalytics();
+
+    setInterval(() => {
+        if (!document.hidden) {
+            loadDashboardAnalytics();
+        }
+    }, 30000);
 
     showPage("dashboard");
 
